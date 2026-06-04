@@ -1,0 +1,51 @@
+Kolumny:
+
+Number of leaf symbols	- liczba symboli liściowych
+
+States in word automata	- liczba stanów w automacie na słowach
+
+States in tree automata	- liczba stanów w automacie na drzewach
+
+Standardowe L*-------------------------------------------------------------------------------------
+
+Standard equivalence queries	- liczba zapytań o równoważność
+
+Standard time	- czas
+
+L* z poradą----------------------------------------------------------------------------------------
+
+Advice equivalence queries	- liczba zapytań o równoważność
+
+Advice time	- czas
+
+Standardowy L* ale aproksymujemy zapytania o równoważność zapytaniami o należenie------------------
+
+Approximate time	- czas
+
+Approximate tokens	- liczba tokenów
+
+Approximate is_found	- czy znaleziono automat
+
+L* z poradą ale aproksymujemy zapytania o równoważność zapytaniami o należenie---------------------
+
+Approximate advice time	- czas
+
+Approximate advice tokens	- liczba tokenów
+
+Approximate advice is_found	- czy znaleziono automat
+
+Jak wyżej ale sprawdzanie spójności jest robione tylko na losowej próbce --------------------------
+
+Approximate random check time	- czas
+
+Approximate random check tokens	- liczba tokenów
+
+Approximate random check is_found	- czy znaleziono automat
+
+Jak dwa wyżej ale najpierw sprawdzamy czy spójny heurystyką zliczania a szukamy kontrprzykładu tylko jeśli istnieje.
+
+Approximate counting heuristic time	- czas
+
+Approximate counting heuristic tokens	- liczba tokenów
+
+Approximate counting heuristic is_found	- czy znaleziono automat

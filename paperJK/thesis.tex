@@ -1,0 +1,1174 @@
+% Opcje klasy 'iithesis' opisane sa w komentarzach w pliku klasy. Za ich pomoca
+% ustawia sie przede wszystkim jezyk oraz rodzaj (lic/inz/mgr) pracy.
+\documentclass[shortabstract,mgr]{iithesis}
+
+\usepackage[utf8]{inputenc}
+
+%%%%% DANE DO STRONY TYTUĹOWEJ
+% Niezaleznie od jezyka pracy wybranego w opcjach klasy, tytul i streszczenie
+% pracy nalezy podac zarowno w jezyku polskim, jak i angielskim.
+% Pamietaj o madrym (zgodnym z logicznym rozbiorem zdania oraz estetyka) recznym
+% zlamaniu wierszy w temacie pracy, zwlaszcza tego w jezyku pracy. Uzyj do tego
+% polecenia \fmlinebreak.
+\polishtitle    {Analiza ilości zapytań o równoważność\fmlinebreak w algorytmie Angluin na drzewach z poradą\fmlinebreak w formie TRS}
+\englishtitle   {Analysis of the Number of Equivalence Queries\fmlinebreak in the Angluin Algorithm on Trees with Advice\fmlinebreak in the Form of TRS}
+\polishabstract {W~pracy zbadano wpływ porady w~formie systemu przepisywania termów (TRS) na liczbę zapytań o~równoważność w~algorytmie aktywnego uczenia Angluin dla deterministycznych automatów na drzewach (DFTA). Zaproponowano i~zaimplementowano sześć wariantów algorytmu L*, w~tym warianty z~poradą TRS oraz warianty aproksymacyjne zastępujące zapytania o~równoważność zapytaniami o~należenie. Przeprowadzono eksperymenty dla reguł łączności, rozdzielności i~eliminacji. Wyniki pokazują, że porada TRS redukuje liczbę zapytań o~równoważność średnio o~64--89\% w~zależności od reguły. Przeanalizowano również opłacalność zastąpienia zapytań o~równoważność zapytaniami o~należenie w~zależności od kosztu tokena.}
+\englishabstract{This thesis investigates the impact of advice in the form of a~term rewriting system (TRS) on the number of equivalence queries in the Angluin active learning algorithm for deterministic finite tree automata (DFTA). Six variants of the L* algorithm were proposed and implemented, including variants with TRS advice and approximate variants that replace equivalence queries with membership queries. Experiments were conducted for associativity, distributivity, and elimination rules. Results show that TRS advice reduces the number of equivalence queries by 64--88\% on average depending on the rule. The profitability of replacing equivalence queries with membership queries depending on the token cost was also analyzed.}
+% w pracach wielu autorow nazwiska mozna oddzielic poleceniem \and
+\author         {Jakub Kopystiański}
+% w przypadku kilku promotorow, lub koniecznosci podania ich afiliacji, linie
+% w ponizszym poleceniu mozna zlamac poleceniem \fmlinebreak
+\advisor        {dr hab.\ Jan Otop}
+%\date          {}                     % Data zlozenia pracy
+% Dane do oswiadczenia o autorskim wykonaniu
+\transcriptnum {321897}                     % Numer indeksu
+\advisorgen    {dr.\ hab.\ Jana Otopa} % Nazwisko promotora w dopelniaczu
+%%%%%
+
+%%%%% WLASNE DODATKOWE PAKIETY
+%
+\usepackage{graphicx,listings,amsmath,amssymb,amsthm,amsfonts}
+\usepackage{url}
+\usepackage{xspace}
+%
+\tolerance=1000
+\emergencystretch=3em
+%\usepackage[polish]{babel}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny,
+  tabsize=4,
+  showstringspaces=false,
+  captionpos=b,
+  inputencoding=utf8,
+  extendedchars=true
+}
+\AtBeginDocument{\renewcommand{\thelstlisting}{\thechapter\arabic{lstlisting}}}
+%%%%% WĹASNE DEFINICJE I POLECENIA
+%
+%\theoremstyle{definition} \newtheorem{definition}{Definition}[chapter]
+%\theoremstyle{remark} \newtheorem{remark}[definition]{Observation}
+%\theoremstyle{plain} \newtheorem{theorem}[definition]{Theorem}
+%\theoremstyle{plain} \newtheorem{lemma}[definition]{Lemma}
+%\renewcommand \qedsymbol {\ensuremath{\square}}
+% ...
+%%%%%
+
+\newcommand{\Angluin}{Angluin\xspace}
+\newcommand{\Algorytm}{Algorytm\xspace}
+\newcommand{\zapytanie}{zapytanie\xspace}
+\newcommand{\Zapytanie}{Zapytanie\xspace}
+
+\newcommand{\TRS}{TRS\xspace}
+\newcommand{\TeReS}{Term Rewriting System\xspace}
+
+\newcommand{\Drzewo}{Drzewo\xspace}
+\newcommand{\drzewo}{drzewo\xspace}
+
+\newcommand{\alfabet}{alfabet\xspace}
+
+\newcommand{\Kontekst}{Kontekst\xspace}
+\newcommand{\kontekst}{kontekst\xspace}
+
+\newcommand{\ziks}{$X$\xspace}
+\newcommand{\zigreg}{$Y$\xspace}
+
+\newcommand{\Automat}{Automat\xspace}
+\newcommand{\automat}{automat\xspace}
+
+\newcommand{\bottomup}{bottom-up\xspace}
+\newcommand{\topdown}{top-down\xspace}
+
+\newcommand{\DTFA}{DTFA\xspace}
+\newcommand{\Lstar}{$L^*$\xspace}
+
+
+
+
+
+
+
+
+
+
+
+\begin{document}
+
+%%%%% POCZÄTEK ZASADNICZEGO TEKSTU PRACY
+
+\chapter{Wstęp}
+
+\section{Aktywne uczenie automatów}
+
+Celem \emph{aktywnego uczenia automatów} jest skonstruowanie deterministycznego automatu skończonego rozpoznającego nieznany język regularny $L$ (język docelowy), mając dostęp do wyroczni odpowiadającej na zapytania o~tym języku. Algorytm uczący \emph{aktywnie} zadaje pytania o~język -- w~przeciwieństwie do uczenia pasywnego, gdzie zbiór danych wejściowych jest ustalony z~góry.
+
+Wyróżniamy dwa rodzaje zapytań:
+\begin{itemize}
+    \item \textbf{Zapytanie o~należenie} (\emph{membership query}) -- dla danego słowa (lub drzewa) odpowiada, czy należy ono do języka $L$.
+    \item \textbf{Zapytanie o~równoważność} (\emph{equivalence query}) -- dla danego automatu-kandydata $A$ odpowiada, czy język $L(A)$ jest równy $L$. Jeśli nie, zwraca \emph{kontrprzykład} -- słowo (lub drzewo) rozróżniające oba języki.
+\end{itemize}
+
+Ramy te zostały zaproponowane w~przełomowej pracy \Angluin~\cite{angluin1987learning} wraz z~algorytmem \Lstar, który umożliwia uczenie w~czasie wielomianowym. Aktywne uczenie automatów jest intensywnie badane zarówno pod kątem efektywności~\cite{TTTalgorithm,Lsharp}, jak i~rozszerzeń na inne modele oparte na automatach. W~szczególności algorytm \Lstar{} został zaadaptowany do automatów na drzewach~\cite{DBLP:conf/dlt/DrewesH03}.
+
+\section{Zastosowania aktywnego uczenia automatów na drzewach}
+
+Drzewa są naturalnym modelem danych strukturalnych, dlatego automaty na drzewach znajdują szerokie zastosowanie w~reprezentacji wiedzy, w~tym w~przetwarzaniu XML, JSON oraz w~rozumowaniu w~logikach deskrypcyjnych~\cite{BaaderTrees}. Motywowane tymi zastosowaniami, aktywne uczenie języków drzewowych było stosowane m.in.\ do ekstrakcji informacji~\cite{DBLP:conf/ijcai/KosalaBBB03}, syntezy specyfikacji węzłów~\cite{DBLP:conf/icdt/GrienenbergerR19}, transformacji danych strukturalnych~\cite{DBLP:conf/pldi/YaghmazadehKDC16} oraz uczenia terminologii logik deskrypcyjnych~\cite{learningEL}. Ze względu na bliski związek między regularnymi językami drzewowymi a~bezkontekstowymi, aktywne uczenie języków drzewowych było również stosowane do naprawy gramatyk bezkontekstowych~\cite{DBLP:conf/sle/Raselimo021} oraz weryfikacji sieci neuronowych~\cite{barbot2021extracting}.
+
+\section{Problem złożoności zapytań}
+
+Liczba zapytań wymaganych przez algorytm \Lstar{} jest wielomianowa względem rozmiaru konstruowanego automatu. W~praktycznych zastosowaniach zapytania o~równoważność są szczególnie kosztowne -- często nie ma bezpośredniego dostępu do automatu wyroczni i~muszą być one aproksymowane dużą liczbą zapytań o~należenie.
+
+Istnieje bogata literatura dotycząca poprawy złożoności zapytań w~aktywnym uczeniu automatów. Podejścia takie jak algorytm TTT~\cite{TTTalgorithm}, algorytm $L^\#$~\cite{Lsharp} czy optymalizacje oparte na drzewach dyskryminacyjnych (ADT)~\cite{ADTalgorithm} koncentrują się na redukcji liczby zapytań o~należenie lub na efektywniejszym przetwarzaniu kontrprzykładów. Inne podejścia wykorzystują duże modele językowe (LLM) jako nauczyciela~\cite{learningEL}, jednak LLM-y odpowiadają jedynie na zapytania o~należenie, a~ich odpowiedzi na zapytania o~równoważność są jedynie aproksymacjami.
+
+\section{Uczenie z~poradą}
+
+W~niniejszej pracy podążamy za alternatywnym podejściem zaproponowanym w~\cite{ecai25}, polegającym na ograniczeniu przestrzeni przeszukiwanych automatów poprzez dostarczenie algorytmowi uczącemu dodatkowej informacji (zwanej \emph{poradą}) o~języku docelowym. Porada ta ogranicza przestrzeń poszukiwań i~pozwala algorytmowi \emph{wnioskować} odpowiedzi na pewne zapytania bez konieczności ich zadawania wyroczni.
+
+Podejście to łączy dwa paradygmaty syntezy: syntezę dedukcyjną ze specyfikacji oraz syntezę indukcyjną opartą na zapytaniach. Pozwala ono na elastyczne wyrażanie uczonego języka częściowo za pomocą zapytań, a~częściowo za pomocą \emph{systemu przepisywania termów (TRS)}, który istotnie różni się od automatów -- niektóre własności języka można zwięźle wyrazić za pomocą TRS zamiast wielu zapytań.
+
+
+\section{Cel i~zakres pracy}
+
+Celem niniejszej pracy jest zbadanie, w~jakim stopniu porada w~formie TRS redukuje liczbę zapytań o~równoważność w~algorytmie \Lstar{} na drzewach. Koncentrujemy się na wnioskowaniu odpowiedzi na zapytania o~równoważność, ponieważ prowadzi to do największych zysków złożonościowych i~zwiększa niezawodność uczenia.
+
+W~ramach pracy:
+\begin{enumerate}
+    \item Zaimplementowano algorytm wnioskujący odpowiedzi na zapytania o~równoważność dla automatów na drzewach na podstawie porady TRS.
+    \item Zaproponowano i~zaimplementowano sześć wariantów algorytmu \Lstar: standardowy, z~poradą, oraz cztery warianty aproksymacyjne (z~poradą i~bez, z~heurystykami sprawdzania spójności).
+    \item Przeprowadzono eksperymenty dla reguł łączności, rozdzielności i~eliminacji, wykazując redukcję zapytań o~równoważność.
+    \item Przeanalizowano opłacalność w przypadku aproksymowania zapytań o~równoważność zapytaniami o~należenie.
+\end{enumerate}
+
+\section{Prace pokrewne}
+
+Bogata literatura koncentruje się na optymalizacji złożoności obliczeniowej i~zapytaniowej algorytmu \Lstar{} zarówno dla automatów na słowach~\cite{TTTalgorithm,ADTalgorithm,Lsharp}, jak i~automatów na drzewach~\cite{DBLP:journals/mst/DrewesH07}. Optymalizacje te są ortogonalne do naszego podejścia, ponieważ nasz algorytm jest kompatybilny z~dowolnym algorytmem aktywnego uczenia wykorzystującym zapytania o~równoważność.
+
+Niniejsza praca jest ściśle związana z~\cite{ecai25}, gdzie aktywne uczenie automatów z~poradą zostało wprowadzone dla automatów na słowach. W~naszej pracy rozszerzamy to podejście na automaty na drzewach, co wiąże się z~istotnymi wyzwaniami technicznymi wynikającymi ze struktury rozgałęzionej drzew.
+
+\chapter{Podstawy}
+
+\section{Alfabet}
+\label{alfabet}
+
+\paragraph{}
+Alfabet dla drzew to zbiór par: {symbol, arność}.
+Przykładowy \alfabet : ${(f,2), (a,0)}$
+
+\section{Drzewa}
+
+\subsection{Definicja}
+\label{treedef}
+
+\paragraph{}
+\textbf{\Drzewo} to struktura danych reprezentująca hierarchię obiektów. 
+Drzewa składają się z \textbf{wierzchołków} oraz \textbf{krawędzi.}
+W wierzchołkach znajdują się symbole z alfabetu. 
+Każdy wierzchołek ma tyle \textbf{dzieci} ile wynosi arność symbolu w tym wierzchołku. 
+Każdy wierzchołek (oprócz \textbf{korzenia}) posiada (dokładnie jednego) \textbf{rodzica}. 
+Wierzchołki nieposiadające dzieci, czyli te w których znajduje się
+symbol o arności 0 to \textbf{liście}.
+
+\Drzewo można przedstawić w formie wyrażenia funkcyjnego (inaczej termu).
+Przykładowe \drzewo{} zbudowane nad alfabetem ${(f,2), (a,0)}$ to $f(a,a)$. 
+
+\subsection{\Kontekst}
+
+\paragraph{}
+\Kontekst to \drzewo z jedną zmienną. 
+Zmienna powinna znajdować się w liściu.
+W miejsce zmiennej można podstawić inne konteksty lub drzewa.
+
+\paragraph{}
+Przykładowy \kontekst ze zmienną \ziks to $f(a, \ziks )$. 
+Po podstawieniu za zmienną \ziks drzewa $f(a,a)$ otrzymamy $f(a,f(a,a))$.
+
+\subsection{\Drzewo z wieloma zmiennymi}
+\paragraph{}
+\Drzewo może mieć więcej zmiennych.
+Zmienne powinny znajdować się w liściach.
+
+\paragraph{}
+Przykładowy \kontekst ze zmiennymi \ziks,\zigreg to $f(f(\zigreg,\zigreg),\ziks)$.
+Po podstawieniu za zmienną \ziks drzewa $f(a,a)$ oraz za zmienną \zigreg drzewa $a$ 
+otrzymamy $f(f(a,a),f(a,a))$.
+
+
+\section{Automaty na słowach}
+
+\paragraph{}
+Deterministyczny skończony \automat na słowach to krotka $\langle\Sigma,Q,q_0,F,\delta\rangle$, gdzie:
+\begin{itemize}
+\item $\Sigma$ to alfabet
+\item $Q$ to zbiór stanów
+\item $q_0$ to stan początkowy
+\item $F$ to podzbiór stanów akceptujących
+\item $\delta$ to funkcja przejścia $Q \times \Sigma \to Q$
+\end{itemize}
+
+Automat przetwarza słowo $w = a_1 a_2 \ldots a_n$ startując ze stanu $q_0$ i~kolejno stosując funkcję przejścia: $q_i = \delta(q_{i-1}, a_i)$ dla $i = 1, \ldots, n$. Słowo $w$ jest \emph{akceptowane}, jeśli stan końcowy $q_n$ należy do zbioru $F$. Język rozpoznawany przez automat to zbiór wszystkich akceptowanych słów.
+
+\section{Automaty na drzewach}
+\label{sec:automaty-drzewa}
+
+W~odróżnieniu od słów, które można czytać od dowolnej strony (od lewej do prawej lub odwrotnie), drzewa mają strukturę hierarchiczną, co prowadzi do dwóch istotnie różnych sposobów zdefiniowania automatów: \emph{\bottomup} (od liści do korzenia) oraz \emph{\topdown} (od korzenia do liści). W~niniejszej pracy używamy automatów typu \bottomup, których definicję podajemy poniżej.
+
+\subsection{Deterministyczny automat \bottomup}
+
+Deterministyczny automat na drzewach typu \bottomup{} to krotka $\langle\Sigma,Q,F,\delta\rangle$, gdzie:
+\begin{itemize}
+\item $\Sigma$ to alfabet dla drzew (\ref{alfabet})
+\item $Q$ to zbiór stanów
+\item $F$ to podzbiór stanów akceptujących
+\item $\delta$ to funkcja przejścia $(Q \times \ldots \times Q) \times \Sigma \to Q$
+\end{itemize}
+
+Przebieg automatu po drzewie rozpoczyna się w~liściach. Dla liścia z~symbolem $a$ o~arności~0 stan jest wyznaczany przez $\delta(a)$. Następnie, dla każdego wierzchołka wewnętrznego z~symbolem $f$ o~arności $k$, którego dzieci osiągnęły stany $q_1, \ldots, q_k$, stan wierzchołka wyznaczamy jako $\delta(q_1, \ldots, q_k, f)$. Drzewo jest \emph{akceptowane}, jeśli stan korzenia należy do zbioru $F$.
+
+W~wersji niedeterministycznej $\delta$ jest relacją (a~nie funkcją), tzn.\ dla danej krotki stanów i~symbolu może istnieć wiele możliwych stanów wyjściowych.
+
+\subsection{Automaty \topdown{} i~porównanie z~\bottomup}
+
+Automat typu \topdown{} przetwarza drzewo od korzenia w~dół. Formalnie jest to krotka $\langle\Sigma,Q,q_0,\delta\rangle$, gdzie $q_0$ jest zbiorem stanów początkowych, a~relacja przejścia $\delta$ przypisuje wierzchołkowi o~symbolu $f$ i~stanie $q$ krotki stanów dla jego dzieci: $\delta \subseteq Q \times \Sigma \times (Q \times \ldots \times Q)$.
+
+Kluczowe własności porównawcze:
+
+\begin{enumerate}
+    \item \textbf{Niedeterministyczne \bottomup{} $=$ niedeterministyczne \topdown.} Obie klasy niedeterministycznych automatów rozpoznają tę samą klasę języków (regularne języki drzewowe). Konwersja między nimi polega na odwróceniu kierunku przejść i~zamianie stanów akceptujących na początkowe.
+
+    \item \textbf{Automaty \bottomup{} mają własność determinacji.} Niedeterministyczny automat \bottomup{} można zdeterminizować (analogicznie do konstrukcji potęgowej dla automatów na słowach), uzyskując deterministyczny automat rozpoznający ten sam język.
+
+    \item \textbf{Deterministyczne \topdown{} są ściśle słabsze.} Niedeterministycznego automatu \topdown{} nie da się zdeterminizować. Wynika to z~faktu, że automat \topdown{} w~każdym wierzchołku musi podjąć decyzję o~stanach przypisanych dzieciom \emph{zanim} zobaczy ich poddrzewa. Klasa języków rozpoznawanych przez deterministyczne automaty \topdown{} jest ściśle mniejsza od klasy języków regularnych drzewowych.
+\end{enumerate}
+
+\paragraph{Przykład}
+Rozważmy alfabet $\{(f,2), (a,0), (b,0)\}$ oraz język $L = \{f(a,b),\; f(b,a)\}$, czyli zbiór drzew, w~których korzeń $f$ ma dwoje dzieci będących różnymi stałymi. Niedeterministyczny automat \topdown{} rozpoznaje ten język: w~korzeniu $f$ niedeterministycznie wybiera, czy lewe dziecko dostanie stan ,,oczekuję $a$'' a~prawe ,,oczekuję $b$'', czy odwrotnie. Natomiast deterministyczny automat \topdown{} nie jest w~stanie rozpoznać $L$ -- w~korzeniu $f$ musi deterministycznie przypisać stany obu dzieciom, nie wiedząc jeszcze, jakie symbole znajdują się w~liściach.
+
+\paragraph{}
+Algorytm \Angluin{} wymaga automatu deterministycznego. Ponieważ automaty \bottomup{} mają własność determinacji (a~\topdown{} nie), w~niniejszej pracy uczymy się deterministycznego automatu na drzewach typu \bottomup.
+
+
+\section{\TeReS}
+\label{sec:trs}
+Mechanizm przepisywania termów.
+
+Jest to lista par drzew {$(L_1,R_1), (L_2,R_2),...,(L_n,R_n)$}.
+Każde $L_i$ oraz $R_i$ są drzewami ze zmiennymi $X_1, X_2, X_3, ..., X_k$ w liściach.
+Dla każdych drzew $T_1, T_2, ..., T_k$, $L_i$ z podstawieniami $T_j \rightarrow X_j$ jest akceptowane przez automat wtedy i tylko wtedy gdy $R_i$ z tymi samymi podstawieniami jest akceptowane.
+
+
+\section{Algorytm \Angluin}
+\label{sec:angluin}
+
+\subsection{Twierdzenie Myhilla-Neroda dla języków drzewowych}
+
+Podstawą teoretyczną algorytmu \Lstar{} jest twierdzenie Myhilla-Neroda, które dla języków drzewowych można sformułować następująco. Dla języka drzewowego $L$ definiujemy relację równoważności $\sim_L$ na drzewach: dwa drzewa $t_1, t_2$ są równoważne ($t_1 \sim_L t_2$), jeśli dla każdego kontekstu $C$ zachodzi $C[t_1] \in L \iff C[t_2] \in L$. Twierdzenie Myhilla-Neroda mówi, że język drzewowy $L$ jest regularny (rozpoznawany przez skończony automat na drzewach) wtedy i~tylko wtedy, gdy relacja $\sim_L$ ma skończenie wiele klas abstrakcji. Co więcej, liczba klas abstrakcji jest równa liczbie stanów minimalnego deterministycznego automatu rozpoznającego $L$.
+
+\subsection{Niezmienniki tabeli należenia}
+
+Algorytm \Lstar{} utrzymuje tabelę należenia, która musi spełniać dwa niezmienniki:
+
+\begin{description}
+    \item[Domkniętość.] Dla każdego reprezentanta stanu w~tabeli i~każdego symbolu z~alfabetu o~arności $k$, każda $k$-krotka reprezentantów stanów rozszerzona o~ten symbol musi być reprezentowana w~tabeli. Innymi słowy, tabela zawiera informację o~wszystkich możliwych przejściach automatu.
+    \item[Separowalność.] Jeśli dwa drzewa $t_1, t_2$ mają ten sam profil w~tabeli (tj.\ dla każdego kontekstu $C$ w~tabeli zachodzi $C[t_1] \in L \iff C[t_2] \in L$), to ich rozszerzenia o~ten sam symbol również muszą mieć ten sam profil. Innymi słowy, tabela jest spójna z~relacją Myhilla-Neroda.
+\end{description}
+
+Gdy oba niezmienniki są spełnione, z~tabeli można skonstruować automat-hipotezę. Jeśli hipoteza jest błędna, kontrprzykład pozwala dodać nowy kontekst lub drzewo, które naruszy jeden z~niezmienników i~wymusi odkrycie nowego stanu.
+
+\subsection{Przebieg algorytmu}
+
+Algorytm \Angluin{} dla drzew przebiega w następujących krokach:
+\begin{enumerate}
+\item Dodanie pustego kontekstu i drzewa do tabeli
+\item Obliczenie domknięcia nad alfabetem
+\item Budowa kandydata
+\item Zapytanie o równoważność
+\item Jeśli odpowiedź jest twierdząca to kandydat jest szukanym automatem $\rightarrow$ Koniec algorytmu
+\item wpp. Analizujemy kontrprzykład, dodajemy do tabeli kontekst i drzewo które rozróżnia (lub dodaje) stan. $\rightarrow$ Przejście do punktu 2.
+\end{enumerate}
+
+\paragraph{Szczegółowe wyjaśnienie kroków}
+
+\begin{description}
+    \item[Krok 1 -- Inicjalizacja tabeli.] Na początku do tabeli należenia dodawany jest pusty kontekst (kontekst tożsamościowy, który nie modyfikuje drzewa). Pusty kontekst pozwala rozróżnić stany akceptujące od nieakceptujących.
+
+    \item[Krok 2 -- Obliczenie domknięcia.] Dla każdego reprezentanta stanu w~tabeli i~każdego symbolu z~alfabetu o~arności $k$ generujemy wszystkie $k$-krotki reprezentantów stanów i~tworzymy odpowiadające im drzewa. Jeśli któreś z~tych drzew nie znajduje się jeszcze w~tabeli, dodajemy je i~zadajemy niezbędne zapytania o~należenie. Powtarzamy aż tabela jest domknięta.
+
+    \item[Krok 3 -- Budowa kandydata.] Na podstawie domkniętej tabeli konstruujemy automat-hipotezę. Stany odpowiadają różnym kolumnom tabeli (różnym profilom zachowania w~kontekstach). Przejścia wynikają z~domknięcia: dla każdego symbolu i~krotki stanów wejściowych odczytujemy stan wyjściowy z~tabeli.
+
+    \item[Krok 4 -- Zapytanie o~równoważność.] Zadajemy wyroczni zapytanie o~równoważność z~automatem-hipotezą. Wyrocznia albo potwierdza poprawność, albo zwraca kontrprzykład.
+
+    \item[Krok 5 -- Zakończenie.] Jeśli wyrocznia potwierdza równoważność, automat-hipoteza jest szukanym automatem.
+
+    \item[Krok 6 -- Analiza kontrprzykładu.] Kontrprzykład jest analizowany w~celu znalezienia wierzchołka, którego kontekst i~poddrzewo po dodaniu do tabeli zwiększą liczbę stanów. Dodajemy nowy kontekst i/lub drzewo do tabeli i~wracamy do kroku~2.
+\end{description}
+
+\section{Algorytm \Angluin z poradą}
+\label{sec:angluin-porada}
+Algorytm \Angluin z poradą różni się od standardowego algorytmu \Lstar{} dodaniem jednego kroku: przed zadaniem zapytania o~równoważność sprawdzana jest spójność kandydata z~TRS.
+
+Algorytm \Angluin z poradą przebiega w następujących krokach:
+\begin{enumerate}
+\item Dodanie pustego kontekstu i drzewa do tabeli
+\item Obliczenie domknięcia nad alfabetem
+\item Budowa kandydata
+\item Sprawdzenie spójności z TRS (jeśli niespójne to mamy kontrprzykład $\rightarrow$ Goto punkt 7.)
+\item Zapytanie o równoważność
+\item Jeśli odpowiedź jest twierdząca to kandydat jest szukanym automatem $\rightarrow$ Koniec algorytmu
+\item wpp. Analizujemy kontrprzykład, dodajemy do tabeli kontekst i drzewo które rozróżnia (lub dodaje) stan. $\rightarrow$ Przejście do punktu 2.
+\end{enumerate}
+
+\paragraph{Krok 4 -- Sprawdzenie spójności z~TRS}
+Dla każdej reguły TRS i~każdego podstawienia zmiennych za reprezentantów stanów sprawdzamy, czy lewa i~prawa strona reguły prowadzą do tego samego stanu w~automacie-hipotezie. Jeśli nie -- znaleźliśmy parę drzew, z~których jedno jest kontrprzykładem (ponieważ TRS gwarantuje, że oba powinny być jednocześnie akceptowane lub odrzucane). Przechodzimy do kroku~7.
+
+\paragraph{Kluczowa różnica względem standardowego algorytmu}
+Krok~4 (sprawdzenie spójności z~TRS) jest jedyną różnicą względem standardowego algorytmu \Lstar. Dzięki niemu wiele kontrprzykładów jest znajdowanych \emph{bez} zadawania kosztownego zapytania o~równoważność -- wystarczy sprawdzić, czy automat-hipoteza respektuje reguły TRS. W~praktyce prowadzi to do znaczącej redukcji liczby zapytań o~równoważność.
+
+\paragraph{Dlaczego nie używamy TRS w~zapytaniach o~należenie}
+Teoretycznie TRS mógłby być wykorzystany również do wnioskowania odpowiedzi na zapytania o~należenie: jeśli wiemy, że drzewo $t$ jest akceptowane, a~$t'$ jest uzyskane z~$t$ przez przepisanie, to $t'$ również jest akceptowane. Jednak w~praktyce nie stosujemy tego podejścia z~następujących powodów:
+\begin{itemize}
+    \item Zapytania o~należenie są tanie (wystarczy uruchomić automat na drzewie), więc zysk z~ich unikania jest minimalny.
+    \item Wnioskowanie odpowiedzi na zapytanie o~należenie wymagałoby przeszukiwania grafu przepisywań w~poszukiwaniu drzewa, o~które już pytaliśmy -- co może być kosztowne obliczeniowo (przestrzeń przepisywań jest potencjalnie nieskończona).
+    \item Główny koszt algorytmu \Lstar{} wynika z~zapytań o~równoważność, nie z~zapytań o~należenie. Redukcja tych pierwszych daje największy zysk praktyczny.
+\end{itemize}
+
+\section{DAG - Acykliczny Graf Skierowany}
+\label{sec:dag}
+
+\subsection{Definicja}
+
+\paragraph{}
+Skierowany graf acykliczny (ang.\ \emph{Directed Acyclic Graph}, DAG) to graf skierowany, w~którym nie istnieją cykle skierowane. DAG jest uogólnieniem drzewa: każde drzewo jest DAG-iem, ale nie każdy DAG jest drzewem. Kluczowa różnica polega na tym, że w~DAG-u wierzchołek może mieć więcej niż jednego rodzica, co oznacza, że ten sam podgraf może być współdzielony przez wiele ścieżek.
+
+\paragraph{}
+Formalnie, DAG to para $G = (V, E)$, gdzie $V$ jest zbiorem wierzchołków, a~$E \subseteq V \times V$ jest zbiorem krawędzi skierowanych, takich że nie istnieje ciąg wierzchołków $v_1, v_2, \ldots, v_k$ spełniający $(v_i, v_{i+1}) \in E$ dla $i = 1, \ldots, k-1$ oraz $v_1 = v_k$.
+
+\subsection{Zamiana drzewa w DAG}
+
+\paragraph{}
+Zamiana drzewa w~DAG (tzw.\ \emph{dagifikacja}) polega na identyfikacji identycznych poddrzew i~zastąpieniu ich pojedynczym wspólnym wierzchołkiem. Dwa poddrzewa uznajemy za identyczne, jeśli mają ten sam symbol w~korzeniu oraz rekurencyjnie identyczne listy dzieci.
+
+\paragraph{}
+Proces przebiega od dołu do góry (od liści do korzenia):
+\begin{enumerate}
+    \item Dla każdego wierzchołka obliczamy \emph{hasz} reprezentujący strukturę całego poddrzewa zakorzenionego w~tym wierzchołku.
+    \item Utrzymujemy mapę: hasz $\rightarrow$ wierzchołek-reprezentant. Jeśli hasz danego poddrzewa już istnieje w~mapie, wierzchołek jest uznawany za duplikat i~zastępowany wskaźnikiem na istniejącego reprezentanta.
+    \item Po przetworzeniu wszystkich wierzchołków przepinamy krawędzie tak, aby wskazywały na reprezentantów zamiast na duplikaty.
+\end{enumerate}
+
+\paragraph{}
+Przykład: drzewo $f(g(a), g(a))$ zawiera dwa identyczne poddrzewa $g(a)$. Po dagifikacji poddrzewo $g(a)$ jest przechowywane tylko raz, a~oba dzieci korzenia $f$ wskazują na ten sam wierzchołek.
+
+\subsection{Dlaczego i po co możemy użyć DAG zamiast drzewa}
+
+\paragraph{}
+W~algorytmie \Lstar{} na drzewach wielokrotnie konstruujemy i~porównujemy drzewa -- zarówno podczas obliczania domknięcia tabeli należenia, jak i~podczas budowania oraz analizy kontrprzykładów. Drzewa te mogą rosnąć wykładniczo wraz z~liczbą stanów automatu i~arnością symboli w~alfabecie. Użycie DAG-ów zamiast zwykłych drzew przynosi następujące korzyści:
+
+\begin{itemize}
+    \item \textbf{Redukcja pamięci:} Identyczne poddrzewa są przechowywane tylko raz. W~praktyce, gdy alfabet zawiera symbole o~dużej arności, wiele poddrzew się powtarza, co prowadzi do znaczącej oszczędności pamięci.
+    \item \textbf{Szybsze porównywanie:} Porównanie dwóch drzew sprowadza się do porównania haszy ich korzeni (operacja w~czasie stałym), zamiast kosztownego porównania strukturalnego (czas liniowy względem rozmiaru drzewa).
+    \item \textbf{Szybsze obliczenia na drzewach:} Operacje takie jak symulacja przebiegu automatu po drzewie mogą wykorzystać fakt, że identyczne poddrzewa dają ten sam wynik -- wystarczy obliczyć stan dla danego poddrzewa raz i~zapamiętać wynik.
+\end{itemize}
+
+\paragraph{}
+Ważną własnością jest to, że DAG zachowuje semantykę drzewa -- przebieg automatu po DAG-u daje ten sam wynik co przebieg po oryginalnym drzewie. Wynika to z~faktu, że automat deterministyczny przetwarza każde poddrzewo niezależnie od kontekstu, w~którym się ono znajduje.
+
+
+
+
+
+
+\chapter{Implementacja}
+
+\newcommand{\Student}{Student}
+\newcommand{\StudentAdvice}{StudentAdvice}
+\newcommand{\Teacher}{Teacher}
+\newcommand{\budtfa}{Bottom-up \DTFA}
+\newcommand{\learn}{learn}
+
+
+\section{Wstęp}
+
+\paragraph{}
+Istnieją gotowe implementacje algorytmu \Angluin, takie jak LearnLib\footnote{\url{https://learnlib.de}}.
+Ze względu na to, że praca dotyczy automatów na drzewach (\ref{sec:automaty-drzewa}), których LearnLib nie wspiera, oraz wymaga mechanizmu porady (\ref{sec:angluin-porada}), zdecydowałem się napisać własną implementację od podstaw.
+
+\paragraph{}
+Kluczowymi obiektami pod względem przeprowadzania eksperymentów są reprezentanci klas \texttt{\Student, \Teacher{}} oraz pochodnych.
+Są to odpowiednio obiekt uczący się automatu, obiekt uczący się automatu z poradą oraz wyrocznia znająca automat.
+
+\paragraph{}
+Do poprawnego działania wymagane są również klasy reprezentujące:
+\begin{itemize}
+    \item alfabet (\ref{alfabet})
+    \item drzewo (w postaci DAGu, \ref{sec:dag}) 
+    \item kontekst 
+    \item automat (\ref{sec:automaty-drzewa})
+    \item \TRS (\ref{sec:trs})
+\end{itemize}
+Wymagane są również funkcje i metody:
+\begin{itemize}
+    \item budujące kontrprzykład (czyli drzewo)
+    \item analizujące kontrprzykład
+    \item aktualizujące tablicę należenia
+    \item sprawdzające (i budujące kontrprzykład) spójność z \TRS
+\end{itemize}
+
+\section{Przebieg eksperymentu}
+
+\paragraph{}
+Aby przeprowadzić eksperyment, należy najpierw skonstruować automat docelowy (wymagany jest do tego obiekt alfabetu), a~następnie przekazać go obiektowi klasy \texttt{\Teacher}. Obiekt \texttt{\Teacher} pełni rolę wyroczni — odpowiada na zapytania o~należenie i~równoważność. Następnie tworzymy obiekt klasy \texttt{\Student}, wskazując mu \texttt{\Teacher a}, do którego będzie kierować zapytania. Uczenie uruchamiamy metodą \texttt{\learn} (por.~\ref{sec:angluin}), która realizuje iteracyjną pętlę: oblicza domknięcie tabeli, buduje automat-hipotezę, zadaje zapytanie o~równoważność, a~w~przypadku otrzymania kontrprzykładu — analizuje go i~dodaje nowy kontekst do tabeli. Pętla kończy się, gdy \texttt{\Teacher} nie zwróci kontrprzykładu.
+
+\paragraph{}
+Wariant z~poradą wymaga dodatkowo skonstruowania obiektu \TRS{} zawierającego pary drzew ze zmiennymi. Przebieg uczenia jest analogiczny do standardowego, z~jedną różnicą: po zbudowaniu hipotezy, a~przed zapytaniem o~równoważność, sprawdzana jest spójność hipotezy z~regułami \TRS{} (por.~\ref{sec:angluin-porada}). Jeśli hipoteza narusza którąś regułę, uzyskujemy parę drzew, które według \TRS{} powinny mieć ten sam status akceptacji, ale hipoteza klasyfikuje je różnie — jedno z~nich jest zatem kontrprzykładem. Algorytm analizuje ten kontrprzykład i~wraca do obliczania domknięcia, bez konieczności zadawania zapytania o~równoważność.
+
+\paragraph{}
+Po obydwu procesach uczenia można porównać parametry z obu \Teacher. 
+Początkowo pod hasłem parametry była tylko liczba zapytań o równoważność.
+W trakcie pracy doszły pomysły aby wyniki były jak najbardziej użyteczne, 
+żeby odpowiadały na pytanie czy zastosowanie porady opłaca się czasowo.
+Dostępne będą porównania:
+
+\begin{enumerate}
+\item Porównanie liczby zapytań o równoważność
+\item Porównanie czasu wariantów uczenia bez porady oraz z poradą TRS
+\item Zapytania o równoważność aproksymowane pewną liczbą zapytań o należenie. 
+Porównanie czasu.
+\item Zapytania o równoważność aproksymowane pewną liczbą zapytań o należenie. 
+Do zmierzonego czasu doliczamy karę w postaci iloczynu liczby tokenów zużytych 
+na zapytania o należenie (rozmiar drzewa = liczba tokenów) i pewnej ilości czasu.
+Ten wariant dość dobrze oddaje realne użycia gdzie badany automat 
+znajduje się na innej maszynie i nie mamy do niego dostępu.
+\item Tak jak powyżej, z tą różnicą, że jest użyta jedna z heurystyk aby przyspieszyć sprawdzanie spójności z TRS.
+\begin{itemize}
+    \item Heurystyka polegająca na sprawdzeniu pewnej liczby losowych krotek stanów zamiast przeglądania wszystkich krotek stanów.
+    \item Heurystyka zliczania ile krotek prowadzi do każdego stanu dla reguły. 
+    Jeśli jest różnica to przeglądamy wszystkie krotki.
+\end{itemize} 
+\end{enumerate}
+
+
+
+
+\section{Przegląd kluczowych klas, funkcji, konceptów}
+
+\subsection{Alfabet}
+Alfabet (\ref{alfabet}) jest listą symboli. 
+Symbol to struktura dwuelementowa złożona z arności (typ całkowitoliczbowy) oraz nazwy (string).
+
+
+\subsection{\budtfa}
+
+\paragraph{}
+Automat \budtfa \ akceptuje lub odrzuca drzewa zbudowane z symboli z alfabetu.
+Automat posiada:
+\begin{itemize}
+    \item alfabet
+    \item stany (jako liczby $0,1,...,n-1$)
+    \item stany akceptujące jako lista liczb z zakresu od $0$ do $n-1$
+    \item funkcje przejścia jako listę przejść reprezentowanych przez krotki składające się z 
+        \begin{itemize}
+    \item uporządkowanej listy stanów wejściowych
+    \item symbolu
+    \item stanu wyjściowego
+\end{itemize}
+\end{itemize}
+
+
+\newcommand{\DAGtree}{DAG-tree}
+\newcommand{\ContextDAGtree}{Context-DAG-tree}
+\newcommand{\Node}{Node}
+
+\subsection{\DAGtree \ oraz \ContextDAGtree}
+
+\paragraph{}
+\DAGtree \ (\ref{sec:dag}) złożona jest z wektora struktur \Node , reprezentujących wierzchołek. 
+Korzeń drzewa zawsze jest na pozycji $0$. 
+\Node \ składa się z:
+\begin{itemize}
+    \item ID - pozycja w wektorze struktur \Node
+    \item Wektora ojców - lista pozycji w wektorze
+    \item Symbolu z alfabetu, który jest w wierzchołku
+    \item Wektora dzieci - uporządkowana lista pozycji w wektorze
+\end{itemize} 
+
+\paragraph{}
+Na obiekcie \DAGtree \ można wykonywać następujące operacje:
+\begin{itemize}
+    \item dodanie wierzchołka 
+    \item dołączenie drzewa z informowaniem rodziców
+    \item podmiany drzewa w wierzchołku
+    \item zwrócenie poddrzewa mającego swój korzeń w danym wierzchołku
+    \item dagifikacja
+    \item obliczenie hasza drzewa
+\end{itemize}
+
+
+\newcommand{\TreeMain}{$T$}
+\newcommand{\TreeAdd}{$t$}
+
+\paragraph{Budowanie drzewa}
+Pierwsze dwie operacje używane są podczas budowania drze- wa.
+Dodając wierzchołek należy podać symbol jaki ma się w nim znaleźć 
+oraz listę rodziców. 
+W każdym rodzicu należy zaktualizować informacje o nowym dziecku.
+\par Gdy do drzewa \TreeMain \ chcemy dołączyć drzewo \TreeAdd , 
+należy podać drzewo \TreeAdd \  oraz listę rodziców.
+W podanym drzewie \TreeAdd \ wszystkie jego id należy przesunąć 
+(zwiększyć o liczbę wierzchołków w drzewie \TreeMain ), lista rodziców pozostaje bez zmian.
+Do wektora wierzchołków drzewa \TreeMain \ doklejamy wektor wierzchołków drzewa \TreeAdd \
+oraz aktualizujemy informacje w rodzicach o nowym dziecku (korzeniu drzewa \TreeAdd ).
+
+\newcommand{\node}{$n$}
+
+\paragraph{Podstawienie w drzewie}
+Podstawienie drzewa \TreeAdd \ za wierzchołek \node \ drzewa \TreeMain \ 
+wykonywane jest na już zbudowanym drzewie. 
+Oznacza to że wierzchołek podmieniany ma już rodzica.
+Zakładamy że wierzchołek ma dokładnie 
+jednego rodzica, ponieważ funkcja ta używana jest w podstawieniu za zmienną.
+\par Do wykonania podstawienia należy przygotować drzewo \TreeMain : 
+przesunąć wierzchołek \node \ na koniec listy 
+oraz usunąć go bez usuwania referencji rodzica.
+Następnie należy przesunąć indeksy wierzchołków w drzewie \TreeAdd \ 
+o długość listy wierzchołków drzewa \TreeAdd \ pomniejszoną o jeden.
+Następnie należy skleić przekształcone listy wierzchołków obu drzew.
+
+
+
+\paragraph{Hasz drzewa}
+Hasz drzewa jest skrótową reprezentacją całego drzewa. 
+Pozwala on sprowadzić częste operacje porównywania z kosztownego 
+porównania strukturalnego do szybkiego porównania wartości liczbowych. 
+Wartość hasza dla wierzchołka jest wyznaczana na podstawie symbolu/etykiety 
+wierzchołka oraz listy haszy jego dzieci, co sprawia, że hasz korzenia 
+stanowi reprezentację całego drzewa.
+\par
+Hasz całego drzewa jest obliczany leniwie, 
+tzn. dopiero w momencie pierwszego zapytania o jego wartość. 
+Wynik jest następnie zapamiętywany w polu przechowującym wcześniej policzony hasz. 
+Jest to klasyczna memoizacja, która redukuje koszt wielu odwołań do stałego czasu
+po jednorazowym obliczeniu. 
+W przypadku jakiejkolwiek zmiany struktury drzewa wynik hasza 
+jest zapominany i obliczany ponownie podczas pierwszego kolejnego zapytania.
+\par
+Obliczanie haszy przebiega od dołu do góry. 
+Punktem startowym są liście, ponieważ ich hasz nie zależy od potomków. 
+Następnie, gdy hasze dzieci danego wierzchołka są już dostępne, 
+można policzyć hasz tego wierzchołka. W praktyce realizowane jest to 
+jako przetwarzanie iteracyjne oparte o kolejkę (w celu uniknięcia rekurencji), 
+które odpowiada porządkowi topologicznemu zależności dziecko--rodzic.
+\par
+Haszowanie jest metodą probabilistyczną: możliwe są kolizje, 
+tzn. dwa różne drzewa mogą uzyskać tę samą wartość hasza. 
+Pamięć pomocnicza jest liniowa względem liczby wierzchołków drzewa, 
+ponieważ przechowywana jest jedna wartość na wierzchołek. 
+Czas obliczeń jest w typowym ujęciu liniowy względem rozmiaru drzewa, 
+ponieważ każdy węzeł staje się gotowy i jest haszowany zasadniczo raz, 
+a dodatkowa praca wynika z przeglądania list dzieci przy 
+sprawdzaniu gotowości oraz z kosztu łączenia haszy dzieci w funkcji mieszającej.
+
+
+\paragraph{Dagifikacja}
+Dagifikacja (\ref{sec:dag}) polega na przekształceniu drzewa w skierowany graf acykliczny (DAG)
+poprzez \emph{scalanie identycznych poddrzew} w jeden wspólny fragment struktury. 
+W efekcie powtarzające się poddrzewa nie są przechowywane wielokrotnie, 
+lecz współdzielą te same wierzchołki. 
+Jest to szczególnie korzystne, gdy w drzewie występuje wiele powtórzeń, 
+ponieważ zmniejsza zużycie pamięci oraz może przyspieszyć dalsze 
+obliczenia wykonywane na strukturze.
+\par
+Proces dagifikacji jest wykonywany od dołu do góry: 
+startuje od liści, gdyż ich reprezentacja nie zależy od potomków. 
+Dla każdego wierzchołka wyznaczany jest hasz reprezentujący całe poddrzewo 
+zakorzenione w danym węźle. 
+Następnie utrzymywana jest mapa \emph{hasz $\rightarrow$ identyfikator nowego węzła}:
+jeżeli obliczony hasz pojawił się już wcześniej, 
+aktualny węzeł jest uznawany za duplikat i mapowany na istniejący węzeł w DAG; 
+w przeciwnym razie tworzony jest nowy węzeł-reprezentant. 
+Równolegle budowane jest odwzorowanie \emph{stary węzeł $\rightarrow$ nowy węzeł}, 
+które pozwala później przepiąć wszystkie krawędzie na strukturę po scaleniu.
+\par
+Po wyznaczeniu odwzorowania starych węzłów na nowych reprezentantów 
+konstruowana jest tablica nowych węzłów DAG. 
+Podczas tego kroku przepisywane są symbole oraz listy dzieci i ojców, 
+przy czym identyfikatory są zamieniane zgodnie z mapą \emph{old\_to\_new}. 
+Ponieważ wiele starych węzłów może wskazywać na jednego reprezentanta, 
+konieczne jest również usuwanie duplikatów relacji. 
+Dodatkowo wykonywane jest uporządkowanie/ponowne ponumerowanie węzłów 
+zaczynając od korzenia, tak aby finalna struktura była spójna, 
+osiągalna od korzenia i miała poprawne identyfikatory używane w listach dzieci.
+\par
+Dagifikacja redukuje rozmiar struktury poprzez współdzielenie identycznych poddrzew, 
+co zwykle zmniejsza pamięć i liczbę powtórnych obliczeń na tych samych fragmentach. 
+Pamięć pomocnicza jest liniowa względem liczby węzłów wejściowych 
+(przechowywane są m.in. hasze i mapowania), 
+a czas działania jest liniowy względem rozmiaru drzewa, 
+z dodatkowym kosztem operacji na mapach mieszających oraz 
+przeglądania list dzieci/ojców przy sprawdzaniu gotowości węzłów i przepinaniu krawędzi.
+
+
+
+\subsection{Teacher}
+
+\paragraph{}
+Głównym zadaniem obiektu \Teacher \ jest odpowiadanie na zapytania o należenie i równoważność. 
+Przy okazji zlicza liczbę zadanych zapytań.
+Aby odpowiadać na zapytania, \Teacher \ dysponuje \budtfa \ przekazanym przy konstruowaniu obiektu.
+Zapytania o należenie wykonywane są poprzez symulowanie przebiegu otrzymanego drzewa na przekazanym automacie.
+Zapytania o równoważność realizowane są za pomocą funkcji generującej kontrprzykład. Jeśli kontrprzykład istnieje to go zwracamy, w przeciwnym przypadku podany automat jest równoważny automatowi docelowemu.
+
+\subsection{Student}
+
+\paragraph{}
+Klasa \texttt{Student} realizuje część „uczącą”. Jej zadaniem jest utrzymywanie aktualnego stanu procesu uczenia, tj. reprezentacji obserwacji (zbioru drzew-stanów oraz kontekstów), wyników zapytań o należenie oraz bieżącej hipotezy automatu. Klasa stanowi spójny moduł, który zarządza danymi i wykonuje iteracyjną pętlę uczenia w której zadaje zapytania wcześniej wskazanemu obiektowi klasy \Teacher . Pętla uczenia kończy się sukcesem (gdy nauczyciel nie zwraca kontrprzykładu) albo niepowodzeniem (gdy nie udaje się poprawnie rozszerzyć modelu).
+
+\newcommand{\statetrees}{tree\_candidates}
+\newcommand{\contexts}{contexts}
+\newcommand{\tablicamem}{membership\_table}
+\newcommand{\stateindices}{state\_indices}
+\newcommand{\hypo}{hypothesis}
+
+
+\paragraph{Struktury danych}
+Klasa przechowuje dwa zasadnicze zbiory obiektów: \newline 
+\texttt{\statetrees} oraz \texttt{\contexts} . 
+Wyniki zapytań o należenie są gromadzone w macierzy bitowej \texttt{\tablicamem}.
+Wewnętrzna struktura \texttt{\stateindices} utrzymuje podział drzew na grupy o identycznym zachowaniu w kontekstach z \texttt{\contexts}, \newline tj. identycznej kolumnie w tabeli należenia \texttt{\tablicamem}. Jedna grupa to jeden stan w konstruowanym automacie-hipotezie.
+Struktura \texttt{\stateindices} utrzymuje mapę, która wektorowi bitowemu przypisuje wektor indeksów drzew z \texttt{\statetrees}, których kolumna z tablicy należenia równa jest owemu wektorowi bitowemu. Mówiąc prościej grupuje indeksy drzew według odpowiadającemu im wektora bitów.
+\texttt{\Student} \ utrzymuje hipotezę \texttt{\hypo} oraz dodatkowe mapowanie stanów hipotezy z wybranymi reprezentantami w \texttt{\statetrees}.
+
+\paragraph{Metody wysokiego poziomu}
+Metoda \texttt{initialize} przygotowuje struktury danych do uczenia: czyści zbiory drzew i kontekstów, resetuje struktury haszujące oraz inicjalizuje tabelę obserwacji (w szczególności dodając minimalny kontekst startowy). Główna metoda \texttt{learn} realizuje iteracyjny cykl: utrzymuje spójny stan danych obserwacyjnych, buduje hipotezę oraz wykonuje zapytanie o równoważność; w przypadku otrzymania kontrprzykładu uruchamia procedurę jego wykorzystania do dalszego ulepszenia modelu. Szczegóły domknięcia, konstrukcji hipotezy i analizy kontrprzykładu są celowo pozostawione do omówienia w kolejnych częściach pracy.
+
+
+\paragraph{Student z poradą}
+Klasa \texttt{\StudentAdvice} dziedziczy po \texttt{\Student} i rozszerza \newline proces uczenia o dodatkowe źródło informacji w postaci obiektu \texttt{\TeReS} (\ref{sec:angluin-porada}). 
+Jej celem jest wcześniejsze wykrywanie potencjalnych niespójności hipotezy na podstawie wiedzy zewnętrznej (reguł przekształceń), zanim zostanie wykonane kosztowne zapytanie równoważności do nauczyciela. 
+W praktyce w nadpisanej metodzie \texttt{learn} po zbudowaniu hipotezy wykonywana jest dodatkowa kontrola spójności (z \TRS ), która może zwrócić parę drzew stanowiących kandydata na kontrprzykład. Następnie jedno z tych drzew jest weryfikowane zapytaniem membership do nauczyciela i wykorzystywane do poprawy hipotezy analogicznie jak standardowy kontrprzykład.
+
+
+
+\subsection{Tabela należenia kontekstów i drzew}
+
+\paragraph{}
+W macierzy bitowej \texttt{\tablicamem}
+\ gromadzone są wyniki zapytań o należenie.
+Kolumna \tablicamem \ reprezentuje drzewo z \statetrees .  
+Wiersz  \tablicamem \ reprezentuje kontekst z \contexts .
+
+\par
+Zbiór \statetrees \ to zbiór drzew o które pytaliśmy w procesie uczenia się. 
+Te drzewa to kandydaci na stany w automacie którego uczy się \Student .
+Zbiór ten rośnie podczas analizowania kontrprzykładu oraz podczas liczenia domknięcia.
+
+\par
+Zbiór \contexts \ to zbiór kontekstów \emph{testowych} używanych do rozróżniania stanów w postaci drzew. Zbiór kontekstów rośnie podczas analizy kontrprzykładu.
+
+\par
+Macierz bitowa zaimplementowana jest jako wektor wektorów 64-bitowych wartości całkowitoliczbowych. Tabela może być rozszerzana dowolnie w każdym z dwóch wymiarów. Fakt, że kolumna reprezentuje zachowanie drzewa, 
+umożliwia szybkie pobieranie całego profilu zachowania pojedynczego drzewa we wszystkich kontekstach. Porównanie profili dwóch drzew sprowadza się do porównania $\lceil\frac{|\texttt{contexts}|}{64}\rceil$ wartości całkowitoliczbowych.
+
+\par
+Metoda \texttt{update\_membership()} odpowiada za uzupełnianie tabeli należenia o brakujące wartości, wykonując zapytania do nauczyciela jedynie dla tych par (kontekst, drzewo), które pojawiły się od ostatniej aktualizacji.
+
+
+\subsection{Stany automatu hipotezy a tabela należenia}
+
+\paragraph{}
+Stan w tabeli należenia zdefiniowany jest przez kolumnę tabeli. Jest to wektor bitowy długości równej liczbie kontekstów w \contexts . Oznacza to że maksymalna liczba różnych stanów w tabeli to $2^{|\contexts|}$. Oczywiście kilka drzew może prowadzić to tego samego stanu.
+\textbf{Reprezentant stanu} to pierwsze dodane drzewo prowadzące do tego stanu. Wzięcie takiego reprezentanta (zamiast dowolnego) pozwala ograniczyć rozmiar kolekcji \statetrees \ oraz przyspieszyć obliczanie domknięcia.
+
+\paragraph{Grupowanie drzew}
+W praktyce ciągłe odczytywanie i porównywanie kolumn tabeli należenia jest kosztowne. Dla automatu o $n$ stanach i alfabetu o $k$ symbolach z arnościami $a_i$ dla i-tego symbolu tabela może mieć $ \sum_{1}^{k}n^{a_i} $ kolumn. (patrz podsekcja~,,Liczenie domknięcia'' poniżej). W implementacji utrzymujemy podział drzew ze względu na stany w strukturze \stateindices . Jeśli dodajemy drzewo do \statetrees \ lub kontekst do \contexts \ to po wykonaniu niezbędnych zapytań o należenie update\_membership() wywołujemy \texttt{get\_updated\_indices()}
+
+\par
+Mechanizm \texttt{get\_updated\_indices()} aktualizuje tę strukturę inkrementalnie, tj. uwzględnia jedynie nowe drzewa i/lub nowe konteksty dodane od ostatniej aktualizacji, co ogranicza koszt przebudowy indeksów w kolejnych iteracjach. Zbiór \texttt{old\_indices} przechowuje wcześniej znane reprezentanty (indeksy drzew) i jest wykorzystywany jako element sterujący przebiegiem iteracji uczenia (np. przy generowaniu nowych kombinacji).
+
+\par 
+Można użyć takiej struktury ponieważ jeśli dwa drzewa należą do różnych stanów to dodanie kontekstu nie doprowadzi tych drzew do tego samego stanu. Co najwyżej dla drzew w tym samym stanie nowy kontekst jest w mocy poróżnić te drzewa. 
+
+
+\subsection{Liczenie domknięcia}
+\label{subsec:liczenie-domkniecia}
+
+\paragraph{}
+Liczenie domknięcia polega na sprawdzeniu, czy w~tabeli obserwacji znajdują się rozszerzenia reprezentanta każdego stanu o~symbol z~alfabetu. Dla porównania opiszemy najpierw prostszy przypadek \textbf{automatów na słowach}: wystarczy dla każdego stanu wybrać słowo reprezentujące stan, a~następnie sprawdzić, czy rozszerzenie go o~każdy znak z~alfabetu jest reprezentowane przez jakieś słowo w~tabeli obserwacji. Jeśli nie — należy dodać to słowo i~ponownie policzyć domknięcie.
+
+\par 
+Dla drzew sytuacja jest bardziej skomplikowana, ponieważ symbole mają różną arność. Dla każdego symbolu $f$ o~arności $k > 0$ rozpatrujemy wszystkie $k$-krotki reprezentantów stanów $(s_1, \ldots, s_k)$ i~konstruujemy drzewo $f(s_1, \ldots, s_k)$. Jeśli takie drzewo nie znajduje się jeszcze w~\statetrees, dodajemy je i~powtarzamy procedurę. Tabela jest domknięta, gdy wszystkie tak skonstruowane drzewa są już w~niej obecne.
+
+\paragraph{Złożoność}
+Załóżmy: $n$ - liczba stanów w tabeli należenia. $a$ - liczba symboli w alfabecie, $a_i$ - arność symbolu z alfabetu.
+Dla problemu słów obliczanie domknięcia zajmuje $n*a$ operacji.
+Dla problemu drzew obliczanie domknięcia zajmuje $\sum_{i=1}^{a}n^{a_i}$.
+
+
+
+\subsection{Budowanie hipotezy}
+
+\par
+Do zbudowania automatu na drzewach potrzebne są: alfabet, liczba stanów, funkcja przejścia, stany akceptujące. Liczba stanów jest możliwa do odczytania z struktury \stateindices . Alfabet jest znany już na początku. Zatem brakuje funkcji przejścia i informacji które stany są akceptujące.
+
+\par
+Budowanie hipotezy odbywa się po osiągnięciu domknięcia. Czyli dla każdego reprezentanta stanu, jego rozszerzenie o jeden symbol z alfabetu również znajduje się w \statetrees , a jego charakterystyka jest opisana w tabeli należenia. Skoro tak, to dla każdego symbolu oraz dla krotki stanów wejściowych znamy stan wyjściowy. Oznacza to że mamy wszystkie przejścia dla każdego symbolu z alfabetu i dla wszystkich stanów z tabeli należenia. Przejścia dla symboli 0-arnych są trywialne.
+
+\par
+Stany akceptujące to te które są akceptowane w połączeniu z zerowym kontekstem, czyli pierwsza komórka kolumny danego reprezentanta stanu z tabeli należenia jest równa $1$.
+
+
+\subsection{Zapytanie o równoważność, czyli budowa kontrprzykładu}
+
+\paragraph{}
+\Teacher \ otrzymuje automat z pytaniem: "Czy podany automat jest równoważny poszukiwanemu automatowi?". Uruchamia funkcję \texttt{find\_counterexample} która przyjmując dwa automaty nad tym samym alfabetem oraz zwraca drzewo akceptowane przez dokładnie jeden z tych automatów lub zwraca informację, że obydwa te automaty są sobie równoważne.
+
+\par
+Funkcja \texttt{find\_counterexample} tworzy leniwie graf. Wierzchołkami grafu są pary stanów (pierwszy z pierwszego automatu, drugi z drugiego), a w wierzchołkach przechowywana jest para przejść (o tym samym symbolu) która prowadzi do tej pary stanów. Zaczynamy od dodania par przejść dla symboli 0-arnych. następnie dla każdego symbolu przeglądamy pary przejść z tym symbolem zgodnie z następującymi zasadami. Jeśli w wierzchołku znajduje się już jakaś para przejść to jej nie zastępujemy, unikamy w ten sposób rekurencyjnych odwołań. Jeśli chcemy dodać parę przejść, to w wierzchołkach dla wszystkich par stanów wejściowych musi być już ustawiona wartość.
+Następnie dla każdego symbolu przeglądamy i dodajemy pary przejść z tym symbolem zgodnie z wyżej opisanymi zasadami. Robimy to tak długo aż przestaniemy dodawać nowe wartości lub dodamy wartość dającą kontrprzykład. Jeśli dodamy wartość dla pary wierzchołków, gdzie jeden jest akceptowany w odpowiadającym automacie a drugi nie, to można łatwo, rekurencyjnie skonstruować drzewo. Drzewo to jest zwracanym kontrprzykładem.  
+
+
+\subsection{Analiza kontrprzykładu}
+
+\paragraph{}
+Celem analizy kontrprzykładu jest wzbogacenie odpowiednich struktur uczącego algorytmu — zbioru kontekstów (\contexts) lub zbioru drzew‑reprezentantów stanów (\statetrees). Kontrprzykład to drzewo, którego wynik akceptacji różni się od wyniku przewidywanego przez automat‑hipotezę skonstruowaną na podstawie aktualnej tabeli należenia. 
+
+\newcommand{\p}{$p$}
+\newcommand{\Cp}{\ensuremath{C_p}}
+\newcommand{\tp}{\ensuremath{T_p}}
+
+
+
+\paragraph{}
+W kontrprzykładzie istnieje co najmniej jeden wierzchołek \p \ o następującej własności: 
+jeśli utworzymy kontekst \Cp \ z dziurą w pozycji \p \ oraz wydzielimy poddrzewo \tp \ mające korzeń w \p , to dodanie \Cp \ do \texttt{\contexts} \ oraz \tp \ do \texttt{\statetrees} \ spowoduje, że zwiększy się liczba stanów, ponieważ istnieją jakieś dotychczas nierozróżnione kolumny tabeli, które po dodaniu \Cp \ staną się różne.
+W rezultacie automat‑hipoteza zbudowany na danych  \texttt{\contexts} \ $\cup$ \Cp, \texttt{\statetrees} \ $\cup$ \tp{} ma ściśle więcej stanów niż automat‑hipoteza zbudowany z pierwotnych \texttt{\contexts{}} i \texttt{\statetrees}.
+
+\par
+Intuicyjnie, w automacie-hipotezie drzewo \tp \ doprowadza do stanu $q$. Dodawany kontekst \Cp \ "dzieli" stan $q$ na stany $q_1$ i $q_2$. Gdyby taki wierzchołek \p{} nie istniał, znaczyłoby to że otrzymany kontrprzykład nie jest kontrprzykładem.
+
+
+
+
+\subsection{Sprawdzenie spójności z TRS, czyli alternatywne źródło kontrprzykładu}
+
+\paragraph{}
+Celem sprawdzenia spójności jest wygenerowanie kontrprzykładu lub zwrócenie informacji, że automat-hipoteza jest spójny z \TRS (\ref{sec:trs}). Na wejściu funkcji szukającej kontrprzykładu jest jeden automat i lista zasad \TRS.
+
+\newcommand{\CL}{\ensuremath{C_L}}
+\newcommand{\CR}{\ensuremath{C_R}}
+\newcommand{\TL}{\ensuremath{T_L}}
+\newcommand{\TR}{\ensuremath{T_R}}
+
+
+\par
+Każda zasada złożona jest z dwóch drzew (\CL , \CR), każde z $k$ zmiennymi.
+Szukamy pewnej $k$-krotki stanów automatu. Niech \TL \ oznacza \CL{} z podstawionymi reprezentantami stanów zgodnie z $k$-krotką. Odpowiednio \TR.
+Szukamy krotki dla której \CL{} i \CR{} dadzą różne stany w automacie. W ten sposób mamy drzewa dające różne stany w naszym automacie. Skoro stany są różne to w tabeli należenia istnieje kontekst który je rozróżnia. Należy go odczytać i skonstruować drzewa z tego rozróżniającego kontekstu oraz \CL{} i \CR. Jedno z tych drzew to kontrprzykład ponieważ oba powinny być jednocześnie akceptowane lub odrzucane (z uwagi na TRS), a jest inaczej (istnieje kontekst rozróżniający).
+
+\paragraph{Złożoność}
+Dla każdej zasady z TRS należy stworzyć krotkę stanów.
+Niech $n$ oznacza liczbę reguł, $n_i$ liczbę zmiennych w $i$-tej zasadzie, a $k$ liczbę stanów w automacie hipotezie. Wtedy maksymalna ilość krotek do przejrzenia to $\sum_{i=1}^{n} k^{n_i}$
+
+
+
+
+
+\section{Wyzwania związane z wydajnością oraz rozwiązania}
+
+\subsection{Tabela należenia}
+
+\par
+Tabela należenia ma za zadanie przechowywać informację czy i-te drzewo z \statetrees{} skomponowane z j-tym kontekstem z \contexts{} jest akceptowane przez automat. 
+
+\par
+Zatem naturalną, naiwną, pierwszą implementacją była std::unordered\_map z pary ${i,j}$ w wartość boolowską. Oczywiście odczytanie tej wartości wielokrotnie zajmowało dużo czasu. Redundantnie była również przechowywana informacja, że o dane drzewo zostało już zadane zapytanie o należenie. Tę informację można przechowywać w dwóch intach - $last\_i$ oraz $last\_j$. Naturalną konsekwencją pozbycia się tej redundancji było zastąpienie mapy setem, czyli przechowywanie tych par dla których automat akceptuje skomponowane drzewo. Efektywnie zmniejsza to rozmiar kontenera, a co za tym idzie czas odczytania. 
+
+\par
+Natomiast najefektywniejsze przechowywanie dynamicznej macierzy wartości boolowskich to najprostszy wektor wektorów wartości całkowitoliczbowych $int\_64t$. Pozyskanie profilu dla danego drzewa to odczytanie kolumny, czyli wektora długości $\frac{\#contexts}{64}$. Jest to szybsze niż $\#contexts$ zapytań do  std::unordered\_map.
+
+
+\subsection{Nadmierna dagifikacja}
+
+\par
+Podczas budowania drzew (np. podczas budowania kontrprzykładów) uruchamiana była procedura dagifikacji drzewa przy każdym joinie. Okazało się doświadczalnie że efektywniej będzie raz skonstruować drzewo, nie zważając na jego wykładniczy rozmiar, a na końcu przeprowadzić dagifikację i zmniejszyć rozmiar. 
+
+\subsection{Budowa kontrprzykładu}
+ 
+\par
+W pierwszej wersji algorytmu budowanie drzewa mającego doprowadzić automat i automat docelowy do stanów $q_1$,$q_2$ odbywało się rekurencyjnie bez zapamiętywania drzew dla poszczególnych wierzchołków (par stanów). Dodanie zapamiętywania drzew doprowadzających do par stanów w odpowiednich automatach przyspieszyło budowanie drzewa. Gdy drzewo dla danej pary stanów zostało już raz zbudowane, może zostać ponownie wykorzystane.
+
+\par 
+Dodatkową optymalizacją było pozbycie się budowania całego grafu (pary stanów z automatów, pary przejść). Graf przestaje być budowany gdy osiągnie parę stanów, gdzie dokładnie jeden z nich jest stanem akceptującym w swoim automacie. 
+
+
+\subsection{Sprawdzanie spójności z TRS}
+
+\par
+Jak może być sprawdzana spójność z TRS? Dla każdej zasady TRS, dla każdego podstawienia za zmienne w tej zasadzie, sprawdzamy jakie stany osiąga automat dla każdego z drzew. Jeśli osiągnął dokładnie te same to jest spójność z TRS. 
+Jeśli nie to trzeba szukać kontrprzykładu. Drzewa same w sobie są kontrprzykładem jeśli jedno doprowadza do stanu akceptującego a drugie nie.
+
+\par
+W przypadku gdy mamy dwa drzewa doprowadzające do różnych stanów to należy zbudować kontekst który po podstawieniu jednego z drzew da nam kontrprzykład.
+W pierwszej wersji budowałem graf którego wierzchołkami były pary stanów automatu. Przy budowaniu tego grafu algorytm przeglądał wielokrotnie pary przejść w tym automacie (dla danego symbolu). W automacie o $n$ stanach, dla symbolu o arności $k$ jest $n^k$ przejść. Par przejść dla symbolu o arności $k$ jest w takim razie $n^k * n^k = n^{2k}$. Biorąc nawet małą arność $k=2$ mamy algorytm działający w czasie $n^4$.
+
+\par
+Oczywiście ten algorytm nie jest potrzebny! Nie musimy szukać kontekstu który rozróżni dwa różne stany z automatu. Taki kontekst znajduje się już w \contexts, a odczytać jego indeks można z \tablicamem. 
+
+
+
+
+
+\chapter{Podręcznik użytkownika}
+
+\par
+Niniejszy rozdział stanowi podręcznik użytkownika biblioteki \texttt{LstarDTFA}, implementującej algorytm \Lstar{} do uczenia deterministycznych automatów drzewowych wstępujących (ang.\ \emph{\bottomup{} deterministic tree finite automata}, \DTFA) z~opcjonalnym wsparciem w~postaci systemu przepisywania termów (TRS).
+
+\par
+Biblioteka jest napisana w~języku C++20. Poniżej opisano krok po kroku, jak skonfigurować i~uruchomić proces uczenia.
+
+\par
+Głównym zamysłem biblioteki jest przeprowadzanie eksperymentów jak proces uczenia różni się w zależności od dostarczonej porady. Głównym celem obserwacji jest liczba zapytań o równoważność.
+
+\section{Tworzenie alfabetu}
+
+\par
+Alfabet definiuje zbiór symboli funkcyjnych wraz z~ich arnościami. Każdy symbol jest reprezentowany przez strukturę \texttt{alphabet::Symbol} zawierającą pole \texttt{m\_arity} (arność) oraz \texttt{m\_name} (nazwa).
+
+\par
+Aby utworzyć alfabet, należy skonstruować obiekt klasy \texttt{alphabet::Alphabet}, a~następnie dodać do niego symbole za pomocą metody \texttt{add\_symbol}:
+
+\newpage
+
+\begin{lstlisting}[language=C++, float, caption={Tworzenie alfabetu}]
+#include "Alfabet.h"
+
+alphabet::Alphabet a;
+a.add_symbol({ .m_arity = 2, .m_name = "f" });  // symbol binarny
+a.add_symbol({ .m_arity = 1, .m_name = "g" });  // symbol unarny
+a.add_symbol({ .m_arity = 0, .m_name = "a" });  // symbol staly (lisc)
+a.add_symbol({ .m_arity = 0, .m_name = "b" });  // symbol staly (lisc)
+\end{lstlisting}
+
+\par
+Symbole o~arności~0 odpowiadają liściom drzewa, symbole o~arności~1 -- węzłom unarnym, a~symbole o~arności~2 -- węzłom binarnym itd. Alfabet może zawierać symbole o~dowolnej arności.
+
+\par
+Alternatywnie, alfabet można zainicjalizować z~łańcucha znaków w~formacie \texttt{(nazwa,arność)}:
+
+\begin{lstlisting}[language=C++, float, caption={Tworzenie alfabetu z lancucha znakow}]
+alphabet::Alphabet a;
+a.set_alphabet("(f,2)(g,1)(a,0)(b,0)");
+\end{lstlisting}
+
+\section{Tworzenie automatu docelowego}
+
+Automat docelowy (ang.\ \emph{target automaton}) to deterministyczny automat drzewowy, który definiuje język drzewowy, którego Student ma się nauczyć. Automat ten jest przekazywany obiektowi klasy \texttt{Teacher}.
+
+Automat tworzymy za pomocą klasy \texttt{bottom\_up\_dtfta::BottomUpDTFA}. Konstruktor przyjmuje alfabet, liczbę stanów oraz listę stanów akceptujących ($n$) jako wektor liczb całkowitych z przedziału $0..n-1$. Następnie dodajemy przejścia za pomocą metody \texttt{add\_transition}:
+
+\begin{lstlisting}[language=C++, float, caption={Dodawanie przejścia}]
+dfa.add_transition(Transition{
+    .m_incoming_states = { 0, 1 },
+    .m_symbol = "f",
+    .m_outgoing_state = 2
+});
+\end{lstlisting}
+
+Każde przejście (\texttt{Transition}) składa się z:
+\begin{itemize}
+    \item \texttt{m\_incoming\_states} -- wektor stanów dzieci (pusty dla symboli o~arności~0),
+    \item \texttt{m\_symbol} -- nazwa symbolu funkcyjnego,
+    \item \texttt{m\_outgoing\_state} -- stan wynikowy.
+\end{itemize}
+
+Automat musi być \emph{kompletny}, tzn.\ dla każdego symbolu i~każdej kombinacji stanów dzieci musi istnieć dokładnie jedno przejście. Metoda \texttt{add\_transition} wspiera łańcuchowe wywołania (ang.\ \emph{method chaining}):
+
+\begin{lstlisting}[language=C++, float, caption={Łańcuchowe dodawanie przejść}]
+const BottomUpDTFA dfa =
+    BottomUpDTFA(a, 2, { 0 })
+        .add_transition(Transition{ {}, "a", 0 })
+        .add_transition(Transition{ {}, "b", 1 })
+        .add_transition(Transition{ { 0, 0 }, "f", 0 })
+        .add_transition(Transition{ { 0, 1 }, "f", 0 })
+        .add_transition(Transition{ { 1, 0 }, "f", 0 })
+        .add_transition(Transition{ { 1, 1 }, "f", 1 });
+\end{lstlisting}
+
+\section{Tworzenie Nauczyciela}
+
+Nauczyciel (klasa \texttt{lstar::Teacher}) opakowuje automat docelowy i~udostępnia dwa rodzaje zapytań:
+\begin{itemize}
+    \item \textbf{Zapytanie o~należenie} (\texttt{query\_membership}) -- dla danego drzewa zwraca, czy jest ono akceptowane przez automat docelowy.
+    \item \textbf{Zapytanie o~równoważność} (\texttt{query\_equivalence}) -- dla danego automatu-kandydata zwraca kontrprzykład (drzewo rozróżniające) lub \texttt{std::nullopt}, jeśli automaty są równoważne.
+\end{itemize}
+
+\begin{lstlisting}[language=C++, float, caption={Tworzenie Nauczyciela}]
+lstar::Teacher teacher(dtfa);
+\end{lstlisting}
+
+Nauczyciel automatycznie zlicza liczbę zapytań obu typów. Statystyki można pobrać po zakończeniu uczenia.
+
+\subsection{Nauczyciel z aproksymowanymi zapytaniami o równoważność}
+
+Istnieje wersja nauczyciela która aproksymuje zapytanie o równoważność otrzymaną liczbą zapytań o należenie z losowym drzewem. Wersja ta zlicza \emph{tokeny} przy każdym zapytaniu o należenie. Liczba zużytych \emph{tokenów} podczas pojedynczego zapytania o należenie jest równa liczbie wierzchołków drzewa (po dagifikacji).  
+
+
+\begin{lstlisting}[language=C++, float, caption={Tworzenie Nauczyciela aproksymującego}]
+lstar::TeacherApproximate              approx_teacher(tree_automata, NUM_RANDOM_TRIES, MAX_TREE_DEPTH);
+        
+\end{lstlisting}
+
+Konstruktor Nauczyciela aproksymującego przyjmuje automat, liczbę do aproksymowania zapytań o równoważność oraz maksymalną głębokość losowego drzewa.
+
+\section{Tworzenie TRS}
+
+
+System przepisywania termów (TRS) pozwala przekazać Studentowi dodatkową wiedzę o~strukturze języka drzewowego. TRS składa się z~reguł postaci $l \to r$, gdzie $l$ i~$r$ są drzewami zawierającymi zmienne $T_1, T_2, \ldots, T_n$.
+
+
+\subsection{Tworzenie drzewa z wieloma zmiennymi}
+
+Drzewa w~regułach TRS mogą zawierać zmienne, reprezentowane jako symbole o~arności~0 o~nazwach \texttt{T1}, \texttt{T2}, itd. Aby je wykorzystać, należy najpierw rozszerzyć alfabet o~te symbole:
+
+\begin{lstlisting}[language=C++, float, caption={Rozszerzenie alfabetu o~zmienne}]
+alphabet::Alphabet expanded_alphabet = a;
+expanded_alphabet.add_symbol({ .m_arity = 0, .m_name = "T1" });
+expanded_alphabet.add_symbol({ .m_arity = 0, .m_name = "T2" });
+\end{lstlisting}
+
+Następnie budujemy drzewa za pomocą klasy \texttt{tree::DAGTree}. Metoda \texttt{add\_node} przyjmuje wektor identyfikatorów rodziców oraz symbol. Korzeń drzewa ma pusty wektor rodziców (\texttt{\{\}}), a~kolejne węzły wskazują na swojego rodzica:
+
+\begin{lstlisting}[language=C++, float, caption={Budowanie drzewa $f(T_1, T_2)$}]
+tree::DAGTree left_tree(expanded_alphabet);
+left_tree.add_node({}, "f");       // wezel 0: korzen f
+left_tree.add_node({ 0 }, "T1");   // wezel 1: lewe dziecko T1
+left_tree.add_node({ 0 }, "T2");   // wezel 2: prawe dziecko T2
+\end{lstlisting}
+
+Dla drzew o~większej głębokości, identyfikatory węzłów nadawane są kolejno:
+
+\begin{lstlisting}[language=C++, float, caption={Budowanie drzewa $g(f(T_1, T_2))$}]
+// Drzewo: g(f(T1, T2))
+tree::DAGTree deep_tree(expanded_alphabet);
+deep_tree.add_node({}, "g");       // wezel 0: korzen g
+deep_tree.add_node({ 0 }, "f");    // wezel 1: dziecko f
+deep_tree.add_node({ 1 }, "T1");   // wezel 2: lewe dziecko T1
+deep_tree.add_node({ 1 }, "T2");   // wezel 3: prawe dziecko T2
+\end{lstlisting}
+
+\subsection{Dodanie reguły do TRS}
+
+Regułę tworzymy za pomocą klasy \texttt{TermRule}, podając liczbę zmiennych oraz drzewa lewej i~prawej strony. Reguły dodajemy do obiektu \texttt{TreeRewritingSystem}:
+
+\begin{lstlisting}[language=C++, float, caption={Tworzenie TRS -- przykład przemienności $f(T_1,T_2) \to f(T_2,T_1)$}]
+// Lewa strona: f(T1, T2)
+tree::DAGTree a1(expanded_alphabet);
+a1.add_node({}, "f");
+a1.add_node({ 0 }, "T1");
+a1.add_node({ 0 }, "T2");
+// Prawa strona: f(T2, T1)
+tree::DAGTree b1(expanded_alphabet);
+b1.add_node({}, "f");
+b1.add_node({ 0 }, "T2");
+b1.add_node({ 0 }, "T1");
+TermRewritingSystem advice;
+advice.add_rule(TermRule(2, a1, b1));  // 2 zmienne
+\end{lstlisting}
+
+
+Do jednego obiektu \texttt{TermRewritingSystem} można dodać wiele reguł -- wszystkie będą sprawdzane podczas uczenia.
+
+\section{Tworzenie Studenta}
+
+Biblioteka udostępnia cztery warianty Studenta:
+
+\begin{enumerate}
+    \item \texttt{lstar::Student} -- standardowy algorytm \Lstar{} bez dodatkowej wiedzy.
+    \item \texttt{lstar::StudentAdvice} -- algorytm \Lstar{} z~dodatkową wiedzą w~postaci TRS.
+    \item \texttt{lstar::StudentAdviceRandomCheck} -- algorytm \Lstar{} z~dodatkową wiedzą w~postaci TRS oraz z uproszczonym sprawdzaniem spójności - sprawdzana jest tylko pewna ilość losowych krotek stanów zamiast wszystkich.
+    \item \texttt{lstar::StudentAdviceCountingHeuristic} -- algorytm \Lstar{} z~dodatkową wiedzą w~postaci TRS oraz z sprawdzaniem spójności tylko gdy jest pewność że ta nie jest zachowana. Kontrprzykład jest szukany tylko jeśli heurystyka zliczania wskaże że spójność z TRS nie jest zachowana. Heurystyka zliczania polega na zliczaniu dla każdego stanu krotek które do niego prowadzą dla lewego i prawego drzewa z reguły TRS. Jeśli te liczby są różne to spójność nie jest zachowana.
+\end{enumerate}
+
+W~każdym z przypadków konstruktor przyjmuje obiekt Nauczyciela oraz alfabet (oryginalny, nie rozszerzony o~zmienne). W~przypadku \texttt{StudentAdvice, StudentAdviceRandomCheck oraz StudentAdviceCountingHeuristic} dodatkowo przekazywany jest obiekt \texttt{TermRewritingSystem}.
+
+\textbf{Uwaga:} Każdy Student powinien mieć własną instancję Nauczyciela, ponieważ Nauczyciel zlicza zapytania. Jeśli chcemy porównać wyniki z~TRS i~bez TRS, należy utworzyć dwóch Nauczycieli:
+
+\begin{lstlisting}[language=C++, float, caption={Cztery instancje Nauczyciela do porównań}]
+Teacher teacher_std(dfa);
+Teacher teacher_adv(dfa);
+Teacher teacher_adv_rc(dfa);
+Teacher teacher_adv_ch(dfa);
+
+Student        student_std(teacher_std, a);
+StudentAdvice  student_adv(teacher_adv, a, advice);
+StudentAdviceRandomCheck  student_adv_rc(teacher_adv_rc, a, advice);
+StudentAdviceCountingHeuristic  student_adv_ch(teacher_adv_ch, a, advice);
+\end{lstlisting}
+
+
+
+\section{Uruchomienie uczenia}
+
+Uczenie uruchamiamy wywołując metodę \texttt{learn()}, która zwraca \texttt{std::optional<BottomUpDTFA>}:
+
+\begin{lstlisting}[language=C++, float, caption={Uruchomienie uczenia}]
+auto result = student.learn();
+\end{lstlisting}
+
+Metoda \texttt{learn()} zwraca:
+\begin{itemize}
+    \item \texttt{std::optional} zawierający nauczony automat -- jeśli uczenie zakończyło się sukcesem,
+    \item \texttt{std::nullopt} -- jeśli algorytm nie był w~stanie rozszerzyć hipotezy na podstawie kontrprzykładu.
+\end{itemize}
+
+Metoda \texttt{to\_string()} automatu wynikowego zwraca czytelną reprezentację tekstową zawierającą liczbę stanów, stany akceptujące oraz listę przejść.
+
+\section{Pobranie informacji o ilości zapytań}
+
+Po zakończeniu uczenia można pobrać statystyki z~obiektu Nauczyciela:
+
+\begin{lstlisting}[language=C++, float, caption={Pobieranie statystyk}]
+// Poszczegolne wartosci liczbowe
+int mem_queries = student.teacher.get_number_mem();
+int eq_queries  = student.teacher.get_number_eq();
+int states      = student.teacher.get_result_states();
+int tokens      = student.teacher.get_membership_tokens();
+\end{lstlisting}
+
+Dostępne metody:
+\begin{itemize}
+    \item \texttt{get\_notes()} -- zwraca sformatowany łańcuch znaków z~podsumowaniem,
+    \item \texttt{get\_number\_mem()} -- zwraca liczbę zapytań o~należenie,
+    \item \texttt{get\_number\_eq()} -- zwraca liczbę zapytań o~równoważność,
+    \item \texttt{get\_result\_states()} -- zwraca liczbę stanów automatu docelowego.
+    \item \texttt{get\_membership\_tokens()} -- zwraca liczbę zużytych tokenów
+\end{itemize}
+
+
+
+
+
+\chapter{Wyniki i wnioski}
+
+\section{Opis eksperymentów}
+
+Dla danej formuły TRS generujemy losowo automaty.
+Następnie porównujemy uczenie się automatu z~użyciem porady i~tradycyjnego w~następujących wariantach:
+
+\begin{enumerate}
+\item \textbf{Standard \Lstar} -- klasyczny algorytm \Lstar{} do uczenia automatów na drzewach (bazowy).
+\item \textbf{\Lstar{} z~poradą} -- algorytm \Lstar{} wzbogacony o~poradę w~formie systemu przepisywania termów.
+\item \textbf{Approximate \Lstar} -- wariant aproksymacyjny, w~którym zapytania o~równoważność zastępowane są licznymi zapytaniami o~należenie z~losowymi drzewami.
+\item \textbf{Approximate \Lstar{} z~poradą} -- połączenie podejścia z~poradą i~strategii aproksymacyjnej.
+\item \textbf{Approximate \Lstar{} z~poradą i~losowym sprawdzaniem spójności z~TRS} -- wariant 4.\ z~dodatkowym losowym sprawdzaniem spójności zamiast przeglądania całej dziedziny.
+\item \textbf{Approximate \Lstar{} z~poradą i~heurystyką zliczającą} -- wariant 4.\ z~heurystyką zliczającą w~kroku sprawdzania spójności.
+\end{enumerate}
+
+Eksperymenty przeprowadzono dla trzech reguł przepisywania:
+\begin{itemize}
+    \item \textbf{Łączność (Associativity):} $f(T_1, f(T_2, T_3)) = f(f(T_1, T_2), T_3)$ -- automaty drzewowe konstruowane z~DFA na słowach. Przeprowadzono 935 eksperymentów.
+    \item \textbf{Rozdzielność (Distributivity):} $g(f(T_1, T_2)) = f(g(T_1), g(T_2))$ -- automaty nad symbolami o~arnościach $f/2$, $g/1$ oraz symbole stałe. Przeprowadzono 655 eksperymentów.
+    \item \textbf{Eliminacja:} $f(g(X), g(Y)) \to X$ -- 72 eksperymenty.
+\end{itemize}
+
+Warto odnotować, że rozważano również inne reguły przepisywania, które jednak nie prowadzą do poprawy wyników:
+\begin{itemize}
+    \item \textbf{Przemienność (Commutativity):} $f(X, Y) \to f(Y, X)$ -- reguła ta nie polepsza wyników ze względu na właściwości algorytmu \Angluin. \Algorytm{} \Lstar{} buduje tabelę należenia, w~której konteksty rozróżniają stany automatu. Przemienność nie generuje kontrprzykładów, ponieważ w automacie-hipotezie wygenerowanym na podstawie zapytań o należenie $f$ będzie przemienne.
+    \item \textbf{Prosta eliminacja:} $f(X) \to X$ -- analogicznie, reguła ta nie wnosi użytecznej informacji do procesu uczenia, ponieważ nie generuje par drzew o~różnym statusie akceptacji. Dla tej reguły nie przeprowadzono eksperymentów.
+\end{itemize}
+
+\section{Redukcja zapytań o~równoważność}
+
+Głównym wynikiem pracy jest potwierdzenie, że porada w~formie TRS znacząco redukuje liczbę zapytań o~równoważność (equivalence queries) potrzebnych do nauczenia automatu.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\textwidth]{eq_queries_comparison.png}
+\caption{Porównanie liczby zapytań o~równoważność: Standard \Lstar{} vs \Lstar{} z~poradą TRS. Wykresy pudełkowe pokazują rozkład liczby zapytań dla eksperymentów z~łącznością (lewy) i~rozdzielnością (prawy).}
+\label{fig:eq-queries}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Łączność (Associativity):} Średnia redukcja zapytań o~równoważność wyniosła \textbf{78,5\%} (mediana: 83,3\%). Średnia liczba zapytań spadła z~12,0 (Standard \Lstar) do 2,6 (\Lstar{} z~poradą).
+    \item \textbf{Rozdzielność (Distributivity):} Średnia redukcja wyniosła \textbf{64,0\%} (mediana: 69,2\%). Średnia liczba zapytań spadła z~13,5 do 4,8.
+    \item \textbf{Eliminacja:} Dla reguły eliminacji $f(g(X), g(Y)) \to X$ uzyskano najwyższą redukcję -- średnio \textbf{89,5\%} (mediana: 96,0\%). Średnia liczba zapytań spadła z~24,92 do 2,61.
+\end{itemize}
+
+Redukcja jest szczególnie widoczna dla większych automatów, co potwierdza praktyczną użyteczność podejścia opartego na poradzie TRS.
+
+\section{Porównanie metod aproksymacyjnych}
+
+W~eksperymentach porównano cztery warianty aproksymacyjne algorytmu \Lstar, w~których zapytanie o~równoważność jest zastępowane licznymi zapytaniami o~należenie (membership queries):
+
+\begin{enumerate}
+    \item \textbf{Approximate} -- wariant bazowy bez porady,
+    \item \textbf{Approximate advice} -- wariant z~poradą TRS,
+    \item \textbf{Approximate random check} -- wariant z~poradą i~losowym sprawdzaniem spójności z~TRS,
+    \item \textbf{Approximate counting heuristic} -- wariant z~poradą i~heurystyką zliczającą.
+\end{enumerate}
+
+\subsection{Skuteczność (procent poprawnie znalezionych automatów)}
+
+\begin{center}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Metoda} & \textbf{Łączność} & \textbf{Rozdzielność} & \textbf{Eliminacja} \\
+\hline
+Approximate & 91,3\% & 90,3\% & 1,4\% \\
+Approximate advice & 96,7\% & 91,2\% & 93,1\% \\
+Approximate random check & 95,4\% & 88,9\% & 25,0\% \\
+Approximate counting heuristic & 96,6\% & 90,8\% & 94,4\% \\
+\hline
+\end{tabular}
+\end{center}
+
+Metody z~poradą (warianty 2, 3, 4) osiągają wyższy procent poprawnie znalezionych automatów niż wariant bazowy bez porady. Porada TRS poprawia skuteczność aproksymacji, ponieważ redukuje liczbę zapytań o~równoważność, które muszą być zastąpione.
+
+\subsection{Zużycie tokenów}
+
+Mediana zużycia tokenów (łączna liczba wierzchołków drzew odpytanych przez zapytania o~należenie) dla eksperymentów zakończonych sukcesem:
+
+\begin{center}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Metoda} & \textbf{Łączność} & \textbf{Rozdzielność} & \textbf{Eliminacja} \\
+\hline
+Approximate & 815\,820 & 104\,024 & 28\,309 \\
+Approximate advice & 821\,194 & 120\,134 & 60\,203\,486 \\
+Approximate random check & 1\,057\,262 & 125\,371 & 18\,075\,658 \\
+Approximate counting heuristic & 767\,357 & 119\,194 & 58\,634\,117 \\
+\hline
+\end{tabular}
+\end{center}
+
+Liczba tokenów rośnie wraz z~rozmiarem automatu (wykładniczo). Heurystyka zliczająca (counting heuristic) okazuje się najbardziej efektywna tokenowo w~eksperymencie z~łącznością. Wariant z~losowym sprawdzaniem (random check) zużywa znacząco więcej tokenów, co wynika z~generowania losowych drzew o~dużej wysokości.
+
+Jednocześnie spodziewany był spadek liczby tokenów w wariantach 2,3,4 w porównaniu z wariantem pierwszym. Brak spadku może wynikać z niedokładnej dagifikacji drzew oraz losowego rozmiaru drzewa.
+
+\section{Analiza opłacalności}
+
+Kluczowe pytanie praktyczne brzmi: przy jakim koszcie pojedynczego tokena (zapytania o~należenie) opłaca się zastąpić zapytanie o~równoważność wieloma zapytaniami o~należenie?
+
+Analiza break-even wykazała, że:
+\begin{itemize}
+    \item Porada poprawia opłacalność aproksymacji, ponieważ redukuje liczbę zapytań o~równoważność, które muszą być zastąpione.
+    \item W~eksperymencie z~rozdzielnością, koszt tokena potrzebny do tego, aby wariant Approximate advice był bardziej efektywny niż Approximate, wynosi około 636\,ms na 1000 tokenów.
+\end{itemize}
+
+\section{Podsumowanie}
+
+Przeprowadzone eksperymenty potwierdzają, że:
+\begin{enumerate}
+    \item Porada w~formie TRS jest skutecznym narzędziem do redukcji liczby zapytań o~równoważność w~algorytmie \Lstar{} na drzewach. Redukcja sięga 64--88\% w~zależności od rodzaju reguły przepisywania.
+    \item Metody aproksymacyjne z~poradą osiągają wyższy procent poprawnie znalezionych automatów niż metoda aproksymacyjna bez porady.
+    \item Heurystyki (losowe sprawdzanie, heurystyka zliczająca) mogą poprawić efektywność (zmniejszyć czas sprawdzania spójności z poradą).
+\end{enumerate}
+%%%%% BIBLIOGRAFIA
+
+\bibliographystyle{plain}
+\bibliography{papers}
+
+\end{document}

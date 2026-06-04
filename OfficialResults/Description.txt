@@ -1,0 +1,2 @@
+Distributivity - Przemiennośc wertykalna. Automaty nad f/2 g/1 i kilka 0-arnych. Porada f(g(a),g(b)) = g(f(a,b))
+
