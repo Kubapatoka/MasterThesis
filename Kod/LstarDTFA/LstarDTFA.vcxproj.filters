@@ -47,13 +47,13 @@
     <ClInclude Include="TermRewritingSystem.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="ConnectivityTest.h">
+    <ClInclude Include="ConnectivityTest_accuracy.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Commutativity.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="DistributivityTest.h">
+    <ClInclude Include="DistributivityTest_accuracy.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="BitMatrix.h">
@@ -65,7 +65,7 @@
     <ClInclude Include="calculate_membership_queries_number_to_mock_equivalent_query.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="elimination_test.h">
+    <ClInclude Include="elimination_test_accuracy.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

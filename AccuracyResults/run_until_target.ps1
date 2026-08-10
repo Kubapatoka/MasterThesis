@@ -1,0 +1,57 @@
+# Keeps launching short batches until each rule has at least TargetRows data rows.
+
+param(
+    [int]$TargetRows = 40,
+    [int]$BatchesPerLaunch = 2
+)
+
+$ErrorActionPreference = "Continue"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$ExeDir = Join-Path $RepoRoot "Kod\LstarDTFA"
+$RawDir = Join-Path $RepoRoot "AccuracyResults\raw"
+$Exe = Join-Path $ExeDir "LstarDTFA_accuracy.exe"
+
+if (-not (Test-Path $Exe)) {
+    throw "Missing executable. Build with g++ -std=c++20 -O2 -o LstarDTFA_accuracy.exe LstarDTFA.cpp"
+}
+
+function Count-Rows([string]$Prefix) {
+    $total = 0
+    Get-ChildItem -Path $RawDir -Filter ($Prefix + "*.csv") -ErrorAction SilentlyContinue | ForEach-Object {
+        $lines = @(Get-Content $_.FullName -ErrorAction SilentlyContinue)
+        if ($lines.Count -gt 1) { $total += ($lines.Count - 1) }
+    }
+    return $total
+}
+
+$suites = @(
+    @{ Name = "connectivity"; Prefix = "ConnectivityTestResults_"; Arg = "connectivity" },
+    @{ Name = "distributivity"; Prefix = "DistributivityTestResults_"; Arg = "distributivity" },
+    @{ Name = "elimination"; Prefix = "EliminationTestResults_"; Arg = "elimination" }
+)
+
+foreach ($s in $suites) {
+    while ($true) {
+        $n = Count-Rows $s.Prefix
+        Write-Host ("[{0}] rows so far: {1} / {2}" -f $s.Name, $n, $TargetRows)
+        if ($n -ge $TargetRows) { break }
+
+        Write-Host ("Launching {0} x{1} batches..." -f $s.Arg, $BatchesPerLaunch)
+        Push-Location $ExeDir
+        try {
+            & $Exe $s.Arg $BatchesPerLaunch
+            $code = $LASTEXITCODE
+        } finally {
+            Pop-Location
+        }
+        Write-Host ("Exit code: {0}" -f $code)
+        Start-Sleep -Seconds 1
+    }
+}
+
+Write-Host "Target reached for all suites. Merging and analyzing..."
+Push-Location $RepoRoot
+python (Join-Path $RepoRoot "AccuracyResults\merge_accuracy_csv.py")
+python (Join-Path $RepoRoot "AccuracyResults\analysis\analyze_accuracy.py")
+Pop-Location
+Write-Host "Done."

@@ -1,4 +1,6 @@
 #pragma once
+#include <cmath>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <random>
@@ -7,6 +9,42 @@
 
 
 namespace lstar {
+
+/// Blind-teacher budget for one approximate equivalence query: 0.5 · n⁵
+/// where n is the number of states of the target tree automaton.
+inline long long approximate_eq_budget_for_states(int n)
+{
+    if (n <= 0)
+    {
+        return 1;
+    }
+    const double budget = 0.5 * std::pow(static_cast<double>(n), 5.0);
+    long long    tries  = static_cast<long long>(std::llround(budget));
+    return tries < 1 ? 1 : tries;
+}
+
+/// Resolve AccuracyResults/raw under the thesis repo root (walks up from CWD).
+inline std::filesystem::path get_accuracy_raw_dir()
+{
+    auto p = std::filesystem::current_path();
+    for (int i = 0; i < 6; ++i)
+    {
+        if (std::filesystem::exists(p / "OfficialResults") || std::filesystem::exists(p / "Kod"))
+        {
+            auto raw = p / "AccuracyResults" / "raw";
+            std::filesystem::create_directories(raw);
+            return raw;
+        }
+        if (!p.has_parent_path() || p == p.parent_path())
+        {
+            break;
+        }
+        p = p.parent_path();
+    }
+    auto raw = std::filesystem::current_path() / "AccuracyResults" / "raw";
+    std::filesystem::create_directories(raw);
+    return raw;
+}
 
 // Generates a random tree over the given alphabet up to max_depth.
 inline tree::DAGTree generate_random_tree_for_teacher(const alphabet::Alphabet& alphabet,
@@ -54,12 +92,12 @@ inline tree::DAGTree generate_random_tree_for_teacher(const alphabet::Alphabet& 
 /// to use random sampling instead of exact counterexample search.
 ///
 /// Also counts "tokens" in membership queries, where tokens = number of nodes
-/// in the queried tree (i.e., the tree size).
+/// in the queried tree after dagify_bottom_up (DAG-compressed size).
 class TeacherApproximate : public Teacher
 {
     long long membership_tokens = 0; // total number of nodes across all membership queries
 
-    int          m_num_random_tries; // number of random trees to test per equivalence query
+    long long    m_num_random_tries; // number of random trees to test per equivalence query
     int          m_max_tree_depth;   // max depth of generated random trees
     std::mt19937 m_gen;
 
@@ -71,7 +109,7 @@ public:
     /// @param max_tree_depth Maximum depth of randomly generated trees
     /// @param seed           Random seed (optional, defaults to random_device)
     TeacherApproximate(const bottom_up_dtfta::BottomUpDTFA& b,
-                       int                                  num_tries,
+                       long long                            num_tries,
                        int                                  max_tree_depth = 20,
                        std::optional<unsigned int>          seed           = std::nullopt)
           : Teacher(b),
@@ -91,13 +129,18 @@ public:
 
     bool query_membership(const tree::Tree& t) override
     {
+        // L* approximate path uses DAGTree; keep raw size for rare Tree queries.
         membership_tokens += static_cast<long long>(t.nodes.size());
         return Teacher::query_membership(t);
     }
 
     bool query_membership(const tree::DAGTree& t) override
     {
-        membership_tokens += static_cast<long long>(t.nodes.size());
+        tree::DAGTree dag = t;
+        dag.dagify_bottom_up();
+        membership_tokens += static_cast<long long>(dag.nodes.size());
+        // Evaluate on the original tree: BottomUpDTFA::is_accepted can throw on
+        // shared DAG nodes (parent enqueued twice). Token cost still uses DAG size.
         return Teacher::query_membership(t);
     }
 
@@ -111,7 +154,7 @@ public:
 
         const auto& alpha = automata.get_alphabet();
 
-        for (int i = 0; i < m_num_random_tries; i++)
+        for (long long i = 0; i < m_num_random_tries; i++)
         {
             auto random_tree = generate_random_tree_for_teacher(alpha, m_max_tree_depth, m_gen);
 
@@ -147,12 +190,12 @@ public:
         return membership_tokens;
     }
 
-    int get_num_random_tries() const
+    long long get_num_random_tries() const
     {
         return m_num_random_tries;
     }
 
-    void set_num_random_tries(int num_tries)
+    void set_num_random_tries(long long num_tries)
     {
         m_num_random_tries = num_tries;
     }

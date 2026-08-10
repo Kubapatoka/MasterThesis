@@ -133,12 +133,12 @@
     <ClInclude Include="BottomUpDTFA.h" />
     <ClInclude Include="calculate_membership_queries_number_to_mock_equivalent_query.h" />
     <ClInclude Include="Commutativity.h" />
-    <ClInclude Include="ConnectivityTest.h" />
+    <ClInclude Include="ConnectivityTest_accuracy.h" />
     <ClInclude Include="ContextDAGTree.h" />
     <ClInclude Include="Counterexample.h" />
     <ClInclude Include="DAGTree.h" />
-    <ClInclude Include="DistributivityTest.h" />
-    <ClInclude Include="elimination_test.h" />
+    <ClInclude Include="DistributivityTest_accuracy.h" />
+    <ClInclude Include="elimination_test_accuracy.h" />
     <ClInclude Include="Lstar.h" />
     <ClInclude Include="quotient_distributivity_automata.h" />
     <ClInclude Include="TermRewritingSystem.h" />

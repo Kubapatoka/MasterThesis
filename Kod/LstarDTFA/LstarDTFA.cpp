@@ -1,11 +1,13 @@
+#include <cstdlib>
 #include <iostream>
+#include <string>
 
 #include "Commutativity.h"
-#include "ConnectivityTest.h"
-#include "DistributivityTest.h"
+#include "ConnectivityTest_accuracy.h"
+#include "DistributivityTest_accuracy.h"
 #include "Tests.h"
 #include "calculate_membership_queries_number_to_mock_equivalent_query.h"
-#include "elimination_test.h"
+#include "elimination_test_accuracy.h"
 
 
 void run_blind_teacher_experiment()
@@ -65,43 +67,62 @@ void run_blind_teacher_experiment()
 }
 
 
-int main()
+static void run_batches(const char* name, int batches, void (*fn)())
 {
-    //std::cout << "Hello World!\n";
-    //std::cout << "Test1\n";
-    //test::test1();
-
-    //std::cout << "\n\n\nTest2\n";
-    //test::test2();
-    //std::cout << "\n\n\nTest3\n";
-    ////test::test3();
-    //std::cout << "\n\n\nTest4\n";
-    //test::test4(20);
-
-    //std::cout << "\n\n\nTest5\n";
-    //test::test5(20);
-
-    //std::cout << "Connectivity Test\n\n";
-    //int k = 1000;
-    //while (k > 0)
-    //{
-    //    test::DistributivityTest();
-    //    //test::ConnectivityTest();
-    //    k--;
-    //}
-
-    int k = 50;
-    while (k > 0)
+    for (int i = 0; i < batches; ++i)
     {
-        test::EliminationTest();
-        k--;
+        std::cout << "\n=== " << name << " batch " << (i + 1) << "/" << batches << " ===\n";
+        fn();
+    }
+}
+
+
+int main(int argc, char** argv)
+{
+    std::cout.setf(std::ios::unitbuf);
+
+    // Usage:
+    //   LstarDTFA_accuracy.exe                         -> all three suites (default sizes)
+    //   LstarDTFA_accuracy.exe connectivity 8
+    //   LstarDTFA_accuracy.exe distributivity 8
+    //   LstarDTFA_accuracy.exe elimination 8
+    //   LstarDTFA_accuracy.exe all 8
+    std::string suite   = "all";
+    int         batches = 8;
+
+    if (argc >= 2)
+    {
+        suite = argv[1];
+    }
+    if (argc >= 3)
+    {
+        batches = std::max(1, std::atoi(argv[2]));
     }
 
-    //test::CommutativityTest();
+    if (suite == "connectivity" || suite == "associativity")
+    {
+        run_batches("Connectivity", batches, test::ConnectivityTest);
+    }
+    else if (suite == "distributivity")
+    {
+        run_batches("Distributivity", batches, test::DistributivityTest);
+    }
+    else if (suite == "elimination")
+    {
+        run_batches("Elimination", batches, test::EliminationTest);
+    }
+    else if (suite == "all")
+    {
+        run_batches("Connectivity", batches, test::ConnectivityTest);
+        run_batches("Distributivity", batches, test::DistributivityTest);
+        run_batches("Elimination", batches, test::EliminationTest);
+    }
+    else
+    {
+        std::cerr << "Unknown suite '" << suite
+                  << "'. Use: connectivity | distributivity | elimination | all\n";
+        return 1;
+    }
 
-    //test::CommutativityTestAdditionalSymbol();
-
-    //test::DistributivityTest();
-
-    //run_blind_teacher_experiment();
+    return 0;
 }
