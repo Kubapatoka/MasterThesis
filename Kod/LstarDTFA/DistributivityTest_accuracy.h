@@ -119,7 +119,7 @@ std::optional<bottom_up_dtfta::BottomUpDTFA> random_distributivity_dfa(int state
 
 void DistributivityTest()
 {
-    std::cout << "\n\nDistributivityTest (accuracy, budget 0.1*n^4)\n";
+    std::cout << "\n\nDistributivityTest (accuracy, budget 1*n^3)\n";
 
     auto now       = std::chrono::system_clock::now();
     auto now_time  = std::chrono::system_clock::to_time_t(now);
@@ -161,9 +161,9 @@ void DistributivityTest()
         int MAXSYM  = 15;
         int symbols = rand() % (MAXSYM - MINSYM) + MINSYM;
 
-        // Accuracy suite 0.1*n^4: larger automata (n=80 -> ~4.1e6 tries)
-        int MINSTATES = 30;
-        int MAXSTATES = 80;
+        // Accuracy suite 1*n^3: larger automata (n=100 -> 1e6 tries)
+        int MINSTATES = 40;
+        int MAXSTATES = 100;
         int states    = rand() % (MAXSTATES - MINSTATES) + MINSTATES;
 
         auto tree_automata_opt = quotient_distributivity_automata(symbols, states, symbols);

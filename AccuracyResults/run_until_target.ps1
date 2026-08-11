@@ -10,7 +10,10 @@ $ErrorActionPreference = "Continue"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ExeDir = Join-Path $RepoRoot "Kod\LstarDTFA"
 $RawDir = Join-Path $RepoRoot "AccuracyResults\$Budget\raw"
-$Exe = Join-Path $ExeDir "LstarDTFA_accuracy.exe"
+$Exe = Join-Path $ExeDir "LstarDTFA_accuracy_n3.exe"
+if (-not (Test-Path $Exe)) {
+    $Exe = Join-Path $ExeDir "LstarDTFA_accuracy.exe"
+}
 
 if (-not (Test-Path $Exe)) {
     throw "Missing executable. Build with g++ -std=c++20 -O2 -o LstarDTFA_accuracy.exe LstarDTFA.cpp"

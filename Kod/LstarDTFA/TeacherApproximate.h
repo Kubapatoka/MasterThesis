@@ -10,7 +10,7 @@
 
 namespace lstar {
 
-/// Blind-teacher budget for one approximate equivalence query: 0.1 · n⁴
+/// Blind-teacher budget for one approximate equivalence query: 1 · n³
 /// where n is the number of states of the target tree automaton.
 inline long long approximate_eq_budget_for_states(int n)
 {
@@ -18,15 +18,15 @@ inline long long approximate_eq_budget_for_states(int n)
     {
         return 1;
     }
-    const double budget = 0.1 * std::pow(static_cast<double>(n), 4.0);
+    const double budget = 1.0 * std::pow(static_cast<double>(n), 3.0);
     long long    tries  = static_cast<long long>(std::llround(budget));
     return tries < 1 ? 1 : tries;
 }
 
-/// Tag used in AccuracyResults folder names, e.g. budget_0.1_n4
+/// Tag used in AccuracyResults folder names, e.g. budget_1_n3
 inline const char* approximate_eq_budget_tag()
 {
-    return "budget_0.1_n4";
+    return "budget_1_n3";
 }
 
 /// Resolve AccuracyResults/<tag>/raw under the thesis repo root (walks up from CWD).
