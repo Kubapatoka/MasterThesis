@@ -1,4 +1,4 @@
-# Accuracy summary (budget 0.5 * n^5)
+# Accuracy summary (0.5 * n^5)
 
 Accuracy = share of runs with `is_found == 1` (hypothesis confirmed by exact CE search).
 
@@ -15,7 +15,7 @@ Source: `connectivity_merged.csv` — N = 42
 
 ### By state bins
 
-**States 12–18** (N=16)
+**States 12-18** (N=16)
 
 | Variant | Accuracy | Found | N |
 |---------|----------|-------|---|
@@ -24,7 +24,7 @@ Source: `connectivity_merged.csv` — N = 42
 | Approximate random check | 87.5% | 14 | 16 |
 | Approximate counting heuristic | 100.0% | 16 | 16 |
 
-**States 19–25** (N=26)
+**States 19-25** (N=26)
 
 | Variant | Accuracy | Found | N |
 |---------|----------|-------|---|
@@ -46,7 +46,7 @@ Source: `distributivity_merged.csv` — N = 41
 
 ### By state bins
 
-**States 12–18** (N=30)
+**States 12-18** (N=30)
 
 | Variant | Accuracy | Found | N |
 |---------|----------|-------|---|
@@ -55,7 +55,7 @@ Source: `distributivity_merged.csv` — N = 41
 | Approximate random check | 90.0% | 27 | 30 |
 | Approximate counting heuristic | 96.7% | 29 | 30 |
 
-**States 19–25** (N=11)
+**States 19-24** (N=11)
 
 | Variant | Accuracy | Found | N |
 |---------|----------|-------|---|
@@ -77,7 +77,7 @@ Source: `elimination_merged.csv` — N = 41
 
 ### By state bins
 
-**States 12–18** (N=18)
+**States 12-18** (N=18)
 
 | Variant | Accuracy | Found | N |
 |---------|----------|-------|---|
@@ -86,7 +86,7 @@ Source: `elimination_merged.csv` — N = 41
 | Approximate random check | 88.9% | 16 | 18 |
 | Approximate counting heuristic | 100.0% | 18 | 18 |
 
-**States 19–25** (N=23)
+**States 19-24** (N=23)
 
 | Variant | Accuracy | Found | N |
 |---------|----------|-------|---|

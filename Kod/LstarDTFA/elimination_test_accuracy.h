@@ -112,7 +112,7 @@ std::optional<bottom_up_dtfta::BottomUpDTFA> random_elimination_dfa(int states, 
 
 void EliminationTest()
 {
-    std::cout << "\n\nEliminationTest (accuracy, budget 0.5*n^5)\n";
+    std::cout << "\n\nEliminationTest (accuracy, budget 0.1*n^4)\n";
     srand(static_cast<unsigned>(std::time(nullptr)));
 
     auto    now      = std::chrono::system_clock::now();
@@ -155,9 +155,9 @@ void EliminationTest()
         int MAXSYM  = 15;
         int symbols = rand() % (MAXSYM - MINSYM) + MINSYM;
 
-        // Accuracy suite: n up to ~25 so 0.5*n^5 stays computable
-        int MINSTATES = 12;
-        int MAXSTATES = 25;
+        // Accuracy suite 0.1*n^4: larger automata (n=80 -> ~4.1e6 tries)
+        int MINSTATES = 30;
+        int MAXSTATES = 80;
         int states    = rand() % (MAXSTATES - MINSTATES) + MINSTATES;
 
         auto tree_automata_opt = random_elimination_dfa(states, symbols);

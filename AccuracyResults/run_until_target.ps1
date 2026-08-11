@@ -2,18 +2,21 @@
 
 param(
     [int]$TargetRows = 40,
-    [int]$BatchesPerLaunch = 2
+    [int]$BatchesPerLaunch = 2,
+    [string]$Budget = "budget_0.1_n4"
 )
 
 $ErrorActionPreference = "Continue"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ExeDir = Join-Path $RepoRoot "Kod\LstarDTFA"
-$RawDir = Join-Path $RepoRoot "AccuracyResults\raw"
+$RawDir = Join-Path $RepoRoot "AccuracyResults\$Budget\raw"
 $Exe = Join-Path $ExeDir "LstarDTFA_accuracy.exe"
 
 if (-not (Test-Path $Exe)) {
     throw "Missing executable. Build with g++ -std=c++20 -O2 -o LstarDTFA_accuracy.exe LstarDTFA.cpp"
 }
+
+New-Item -ItemType Directory -Force -Path $RawDir | Out-Null
 
 function Count-Rows([string]$Prefix) {
     $total = 0
@@ -51,7 +54,7 @@ foreach ($s in $suites) {
 
 Write-Host "Target reached for all suites. Merging and analyzing..."
 Push-Location $RepoRoot
-python (Join-Path $RepoRoot "AccuracyResults\merge_accuracy_csv.py")
-python (Join-Path $RepoRoot "AccuracyResults\analysis\analyze_accuracy.py")
+python (Join-Path $RepoRoot "AccuracyResults\merge_accuracy_csv.py") --budget $Budget
+python (Join-Path $RepoRoot "AccuracyResults\analyze_accuracy.py") --budget $Budget --title $Budget
 Pop-Location
 Write-Host "Done."

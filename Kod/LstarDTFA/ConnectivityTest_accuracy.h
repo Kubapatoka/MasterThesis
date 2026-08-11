@@ -262,7 +262,7 @@ std::optional<bottom_up_dtfta::BottomUpDTFA> build_tree_automata(DFAwords& dfa, 
 
 void ConnectivityTest()
 {
-    std::cout << "ConnectivityTest (accuracy, budget 0.5*n^5)\n";
+    std::cout << "ConnectivityTest (accuracy, budget 0.1*n^4)\n";
 
     auto now       = std::chrono::system_clock::now();
     auto now_time  = std::chrono::system_clock::to_time_t(now);
@@ -300,13 +300,13 @@ void ConnectivityTest()
     while (test_cases > 0)
     {
         int symbols = 2 + rand() % 3;
-        int states  = 2 + rand() % 12;
+        int states  = 4 + rand() % 20;
 
         auto dfa = get_random_dfa(symbols, states);
 
-        // Accuracy suite: cap n so 0.5*n^5 stays computable (n=25 -> ~4.9e6)
-        int MAX_STATES = 25;
-        int MIN_STATES = 12;
+        // Accuracy suite 0.1*n^4: larger automata (n=80 -> ~4.1e6 tries)
+        int MAX_STATES = 80;
+        int MIN_STATES = 30;
 
         auto tree_automata_cand = build_tree_automata(dfa, MAX_STATES);
 

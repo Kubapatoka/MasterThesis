@@ -1,0 +1,5 @@
+Number of leaf symbols,States in word automata,States in tree automata,random_tries_budget,Standard equivalence queries,Standard time,Advice equivalence queries,Advice time,Approximate time,Approximate tokens,Approximate is_found,Approximate advice time,Approximate advice tokens,Approximate advice is_found,Approximate random check time,Approximate random check tokens,Approximate random check is_found,Approximate counting heuristic time,Approximate counting heuristic tokens,Approximate counting heuristic is_found
+4,4,30,81000,14,0,3,0,0,87500,0,0,142388,1,0,186531,0,0,142388,1
+2,9,38,208514,5,0,3,0,0,844,0,0,3195,1,0,3187,1,0,2732,1
+2,6,79,3895008,20,6,3,23,34,6848074,1,31,5796549,1,51,12936727,1,45,11642085,1
+2,4,66,1897474,14,2,3,2,14,4105934,1,9,2333735,1,19,6324010,1,7,1802674,1

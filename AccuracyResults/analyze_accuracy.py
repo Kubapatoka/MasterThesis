@@ -3,18 +3,11 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-MERGED = ROOT / "merged"
-OUT = Path(__file__).resolve().parent
-
-DATASETS = {
-    "associativity": MERGED / "connectivity_merged.csv",
-    "distributivity": MERGED / "distributivity_merged.csv",
-    "elimination": MERGED / "elimination_merged.csv",
-}
+ROOT = Path(__file__).resolve().parent
 
 VARIANTS = [
     ("Approximate", "Approximate is_found"),
@@ -44,16 +37,36 @@ def accuracy(rows: list[dict[str, str]], col: str) -> tuple[float | None, int, i
 
 
 def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--budget", default="budget_0.1_n4")
+    parser.add_argument(
+        "--title",
+        default=None,
+        help="Title suffix for the markdown summary (default: budget folder name)",
+    )
+    args = parser.parse_args()
+
+    base = ROOT / args.budget
+    merged = base / "merged"
+    out = base / "analysis"
+    out.mkdir(parents=True, exist_ok=True)
+
+    title = args.title or args.budget
+    datasets = {
+        "associativity": merged / "connectivity_merged.csv",
+        "distributivity": merged / "distributivity_merged.csv",
+        "elimination": merged / "elimination_merged.csv",
+    }
+
     summary_rows: list[dict[str, object]] = []
     md_lines = [
-        "# Accuracy summary (budget 0.5 * n^5)",
+        f"# Accuracy summary ({title})",
         "",
         "Accuracy = share of runs with `is_found == 1` (hypothesis confirmed by exact CE search).",
         "",
     ]
 
-    for rule, path in DATASETS.items():
+    for rule, path in datasets.items():
         rows = load_rows(path)
         md_lines.append(f"## {rule}")
         md_lines.append("")
@@ -85,18 +98,20 @@ def main() -> None:
                 )
         md_lines.append("")
 
-        state_col = None
-        for cand in ("States in tree automata",):
-            if rows and cand in rows[0]:
-                state_col = cand
-                break
+        state_col = "States in tree automata" if rows and "States in tree automata" in rows[0] else None
         if state_col:
-            bins = [(12, 18), (19, 25)]
+            # Adaptive bins from data range
+            states = [int(float(r[state_col])) for r in rows]
+            lo_all, hi_all = min(states), max(states)
+            mid = (lo_all + hi_all) // 2
+            bins = [(lo_all, mid), (mid + 1, hi_all)]
             md_lines.append("### By state bins")
             md_lines.append("")
             for lo, hi in bins:
+                if lo > hi:
+                    continue
                 subset = [r for r in rows if lo <= int(float(r[state_col])) <= hi]
-                md_lines.append(f"**States {lo}–{hi}** (N={len(subset)})")
+                md_lines.append(f"**States {lo}-{hi}** (N={len(subset)})")
                 md_lines.append("")
                 if not subset:
                     continue
@@ -110,13 +125,13 @@ def main() -> None:
                         md_lines.append(f"| {name} | {acc:.1%} | {found} | {n} |")
                 md_lines.append("")
 
-    csv_path = OUT / "accuracy_summary.csv"
+    csv_path = out / "accuracy_summary.csv"
     with csv_path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=["rule", "variant", "accuracy", "found", "n"])
         writer.writeheader()
         writer.writerows(summary_rows)
 
-    md_path = OUT / "accuracy_summary.md"
+    md_path = out / "accuracy_summary.md"
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
     print(f"Wrote {csv_path}")
     print(f"Wrote {md_path}")

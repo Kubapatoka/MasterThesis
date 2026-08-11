@@ -10,7 +10,7 @@
 
 namespace lstar {
 
-/// Blind-teacher budget for one approximate equivalence query: 0.5 · n⁵
+/// Blind-teacher budget for one approximate equivalence query: 0.1 · n⁴
 /// where n is the number of states of the target tree automaton.
 inline long long approximate_eq_budget_for_states(int n)
 {
@@ -18,12 +18,18 @@ inline long long approximate_eq_budget_for_states(int n)
     {
         return 1;
     }
-    const double budget = 0.5 * std::pow(static_cast<double>(n), 5.0);
+    const double budget = 0.1 * std::pow(static_cast<double>(n), 4.0);
     long long    tries  = static_cast<long long>(std::llround(budget));
     return tries < 1 ? 1 : tries;
 }
 
-/// Resolve AccuracyResults/raw under the thesis repo root (walks up from CWD).
+/// Tag used in AccuracyResults folder names, e.g. budget_0.1_n4
+inline const char* approximate_eq_budget_tag()
+{
+    return "budget_0.1_n4";
+}
+
+/// Resolve AccuracyResults/<tag>/raw under the thesis repo root (walks up from CWD).
 inline std::filesystem::path get_accuracy_raw_dir()
 {
     auto p = std::filesystem::current_path();
@@ -31,7 +37,7 @@ inline std::filesystem::path get_accuracy_raw_dir()
     {
         if (std::filesystem::exists(p / "OfficialResults") || std::filesystem::exists(p / "Kod"))
         {
-            auto raw = p / "AccuracyResults" / "raw";
+            auto raw = p / "AccuracyResults" / approximate_eq_budget_tag() / "raw";
             std::filesystem::create_directories(raw);
             return raw;
         }
@@ -41,7 +47,7 @@ inline std::filesystem::path get_accuracy_raw_dir()
         }
         p = p.parent_path();
     }
-    auto raw = std::filesystem::current_path() / "AccuracyResults" / "raw";
+    auto raw = std::filesystem::current_path() / "AccuracyResults" / approximate_eq_budget_tag() / "raw";
     std::filesystem::create_directories(raw);
     return raw;
 }

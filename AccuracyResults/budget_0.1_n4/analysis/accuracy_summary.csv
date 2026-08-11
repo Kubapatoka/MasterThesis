@@ -1,0 +1,13 @@
+rule,variant,accuracy,found,n
+associativity,Approximate,0.790698,34,43
+associativity,Approximate advice,0.976744,42,43
+associativity,Approximate random check,0.883721,38,43
+associativity,Approximate counting heuristic,0.906977,39,43
+distributivity,Approximate,0.558140,24,43
+distributivity,Approximate advice,0.767442,33,43
+distributivity,Approximate random check,0.604651,26,43
+distributivity,Approximate counting heuristic,0.744186,32,43
+elimination,Approximate,0.025000,1,40
+elimination,Approximate advice,0.925000,37,40
+elimination,Approximate random check,0.225000,9,40
+elimination,Approximate counting heuristic,0.925000,37,40

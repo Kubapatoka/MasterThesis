@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Merge timestamped accuracy CSVs from AccuracyResults/raw into merged/."""
+"""Merge timestamped accuracy CSVs from a budget folder's raw/ into merged/."""
 
 from __future__ import annotations
 
+import argparse
 import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-RAW = ROOT / "raw"
-MERGED = ROOT / "merged"
 
 PREFIXES = {
     "ConnectivityTestResults_": "connectivity_merged.csv",
@@ -17,14 +16,14 @@ PREFIXES = {
 }
 
 
-def merge_group(prefix: str, out_name: str) -> int:
-    files = sorted(RAW.glob(f"{prefix}*.csv"))
+def merge_group(raw: Path, merged: Path, prefix: str, out_name: str) -> int:
+    files = sorted(raw.glob(f"{prefix}*.csv"))
     if not files:
-        print(f"No files for {prefix}")
+        print(f"No files for {prefix} in {raw}")
         return 0
 
-    MERGED.mkdir(parents=True, exist_ok=True)
-    out_path = MERGED / out_name
+    merged.mkdir(parents=True, exist_ok=True)
+    out_path = merged / out_name
     header = None
     rows: list[list[str]] = []
     for path in files:
@@ -51,11 +50,21 @@ def merge_group(prefix: str, out_name: str) -> int:
 
 
 def main() -> None:
-    if not RAW.exists():
-        raise SystemExit(f"Missing {RAW}")
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--budget",
+        default="budget_0.1_n4",
+        help="Subfolder under AccuracyResults (e.g. budget_0.1_n4, budget_0.5_n5)",
+    )
+    args = parser.parse_args()
+    base = ROOT / args.budget
+    raw = base / "raw"
+    merged = base / "merged"
+    if not raw.exists():
+        raise SystemExit(f"Missing {raw}")
     total = 0
     for prefix, out_name in PREFIXES.items():
-        total += merge_group(prefix, out_name)
+        total += merge_group(raw, merged, prefix, out_name)
     print(f"Done. Total rows: {total}")
 
 
